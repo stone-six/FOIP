@@ -1,0 +1,340 @@
+version: 1
+plan:
+  name: 'FOIP 销售管理 P0 模块详细设计（中大型通用版）'
+  max_concurrency: 3
+  max_consecutive_failures: 2
+  max_cycles: 5
+  auto_reject_retries: 1
+  verifier_config:
+    default_verifiers: [verifier]
+    audit_sample_rate: 0.0
+tasks:
+  - id: bidding-design
+    title: 'P0-1 招投标模块详细设计'
+    prompt: |
+      你的任务：基于调研报告 + FOIP 现有代码，为 FOIP 设计**可配置的招投标模块**详细设计。
+
+      背景：
+      - 调研报告：阅读 C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\final.md，特别是第六节 checklist 的 6.5 节（招投标通用件）、第七节反直觉点 1 和反直觉点 12
+      - FOIP 源码：C:\Users\soulb\WorkBuddy\2026-06-03-17-19-46\projects\foip\（看 foip-server/foip-node 的 sales 模块看现有商机/客户/合同数据模型，看 docs/sequence-diagram*.mermaid 看时序约束）
+      - 架构文档：C:\Users\soulb\WorkBuddy\2026-06-03-17-19-46\projects\foip\FOIP-ARCHITECTURE.md
+      - 数据库 schema：C:\Users\soulb\WorkBuddy\2026-06-03-17-19-46\projects\foip\foip-server\migrations\001_init_schema.sql（看现有 sales 相关表的命名/字段风格）
+
+      业务定位：**中大型通用**（不是项目型 B2B 专属！）。这意味着：
+      - 不能写死"标书编制/投标保证金"等只服务项目型的字段，要支持"询比价""单一来源""竞争性谈判"等多种采购方式
+      - 客户类型/标的物/招投标角色都要可配置
+      - 跟"商机"和"合同"两个 FOIP 已有实体要打通：商机可以来自招投标赢单；招投标中标后生成合同
+      - 不接第三方 SaaS（如"建文招投标"），FOIP 自己做
+
+      设计产出（必须包含全部，写到一个 markdown 文件）：
+      1. **设计目标**（1 段）：解决 FOIP 当前什么缺项
+      2. **核心实体**（ER 图 + 文字说明）：tender（招投标项目）、tender_round（轮次）、tender_participant（参与方）、tender_document（标书）、tender_bid（投标/报价）、tender_evaluation（评标）、tender_result（中标结果）
+         - 每个实体给出字段、类型、约束、关联
+         - 用 SQL DDL 风格或 ORM model 风格展示
+      3. **状态机**（必出）：招投标全生命周期状态图
+         - 状态：信息登记/资格预审/标书编制/投标/开标/评标/中标/未中标/流标
+         - 状态转移图（mermaid 画）
+         - 状态转移触发的领域事件（emit 到 event bus，FOIP 之后要接通知用）
+      4. **API 契约**（OpenAPI 风格）：10-15 个核心 endpoint
+         - 含路径、方法、请求/响应 schema、错误码
+         - 一定要包含：创建招投标、添加参与方、上传标书、提交投标、开标、评标、公布结果
+         - 跨模块衔接 endpoint：tender/{id}/to-opportunity、tender/{id}/to-contract
+      5. **与 FOIP 现有模块的衔接点**（这是关键！）：
+         - 客户 (customers) → 参与方
+         - 商机 (opportunities) → 招投标赢单后自动建商机
+         - 合同 (contracts) → 中标后自动建合同
+         - 项目 (projects) → 中标后是否触发立项？→ 要决策
+         - 通知 (notifications) → 状态变更时发通知
+      6. **关键 UI 页面**（草图）：6-8 个页面
+         - 招投标列表（带状态筛选）
+         - 招投标详情（左侧基本信息+右侧时间线）
+         - 标书编制/上传
+         - 评标工作台
+         - 中标公告
+         - 每个页面给出：布局（ProTable / ProForm / 看板 / 表单）、关键字段、按钮、流程
+      7. **可配置化设计**（"中大型通用"的核心体现）：
+         - 招投标类型枚举（公开招标/邀请招标/询比价/竞争性谈判/单一来源/其他）
+         - 评分规则模板（综合评标法/最低价中标法/性价比法）
+         - 自定义字段（标的物属性/参与方角色/标段拆分）
+         - 给出"配置项 vs 硬编码"的明确分界
+      8. **与 FOIP 现有栈的兼容**：
+         - 数据层：跟现有 SQLite/PostgreSQL schema 命名风格保持一致
+         - 鉴权：沿用现有 JWT + 角色
+         - 通知：走现有 notifications 表
+         - 文件：标书上传用现有 multer 或加配置
+         - 错误码：跟现有 success(res, data) 风格保持一致
+      9. **工作量估算**：分 5 个粒度（数据/API/UI/集成/测试），给出"人天"估算
+      10. **风险/前置条件**：3-5 条
+
+      输出路径：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\bidding-design.md
+      写完后再写 deliverable.md（同目录）只列：路径 + 100 字摘要 + 跟其他 P0 的衔接点
+
+      不要写代码、不要做实现、不要改 FOIP 源码。你做的是**设计文档**。
+
+      重点：不要做项目型 B2B 特化！如果你的设计只服务"公开招标+工程标"这种场景，那方向错了——FOIP 是中大型通用，要有"询比价""单一来源"等简易模式。
+    assigned_to: architect-dev
+    verified_by: verifier
+    verify_prompt: |
+      独立验证 bidding-design.md（路径见 producer 任务）。
+      重新读 final.md 第六/七节和 FOIP 源码（foip-server/foip-node 的 sales 模块），不依赖 producer 的描述。
+
+      PASS 标准（全部满足才能 PASS）：
+      1. 必含：核心实体、状态机、API 契约、UI 草图、配置化设计、工作量估算
+      2. 跟 FOIP 现有 customers/opportunities/contracts 三个表字段能对得上（类型/外键/索引）
+      3. 至少 3 个跨模块衔接 endpoint 设计合理（tender→opportunity、tender→contract、tender→project 至少 2 个）
+      4. 状态机的每个状态都有进入条件和退出条件，不是简单堆叠
+      5. 至少支持 4 种招投标类型（公开/邀请/询比价/竞争性谈判），不能只支持公开招标
+      6. 没有"必须依赖项目型 B2B 字段"的硬编码（如"标段编号""投标保证金"必须做成可选）
+      7. 工作量估算给出了分模块的人天数（不是一行"3 个月"敷衍）
+
+      FAIL 时给出：缺失小节名、衔接点缺漏、过度特化证据、未量化工作量等具体问题。
+    max_retries: 2
+
+  - id: otc-design
+    title: 'P0-2 OTC 回款管理详细设计'
+    prompt: |
+      你的任务：基于调研报告 + FOIP 现有代码，为 FOIP 设计**完整的 OTC（Order to Cash）回款管理**详细设计。
+
+      背景：
+      - 调研报告：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\final.md，特别是第六节 6.8（销售→财务衔接）、第七节反直觉点 4 和反直觉点 11
+      - FOIP 源码：C:\Users\soulb\WorkBuddy\2026-06-03-17-19-46\projects\foip\
+      - 现有财务模块：foip-server/foip-node 里的 finance 段（expenses/revenues/vouchers/payments 表）
+      - 现有销售合同：foip-server/foip-node 里的 contracts 表
+      - 架构文档：FOIP-ARCHITECTURE.md 第 1.4/2.4 节（voucher_entry / cost_record / revenue_record 概念）
+
+      业务定位：**中大型通用**。这意味着：
+      - 同时支持"项目型分阶段回款"和"产品型一次性回款"——用**回款计划**做配置化
+      - 同时支持"按合同回款"和"按发票回款"两种维度
+      - 不要写死"30/60/90"账期，而是用**账期模板**配置化
+      - 不要做"非要把回款绑定到 ERP"——FOIP 当前 Node BFF 是自包含的，回款管理先在 FOIP 内闭环，ERP 集成留接口
+
+      当前缺项（按调研报告）：
+      - 有发票（vouchers）和回款单（payments）— 但没有"回款计划"
+      - 没有"回款核销"（回款与发票/合同匹配）
+      - 没有"逾期预警"（到期前 X 天提醒）
+      - 没有"账龄分析"
+
+      设计产出（必须包含全部，写到一个 markdown 文件）：
+      1. **设计目标**：补齐"计划→核销→预警→分析"完整链路
+      2. **核心实体**：
+         - payment_plan（回款计划）：可基于合同/订单自动生成
+         - payment_plan_item（计划明细）：每期回款
+         - payment_record（回款实收）：每次到账
+         - payment_match（回款核销）：回款与发票/合同/计划的多对多匹配
+         - payment_overdue_rule（逾期规则）：到期前 X 天、逾期 X 天分级提醒
+         - payment_aging_snapshot（账龄快照）：定期跑账龄分析
+         - 字段类型约束索引全部给出
+      3. **状态机**：回款计划状态（待收/部分回款/已回款/逾期/坏账）、回款记录状态（待核销/已核销/作废）
+      4. **API 契约**：10-12 个核心 endpoint
+         - 计划：创建计划、生成（按合同）、查询、修改
+         - 回款：录入回款、批量导入银行流水、核销、退回
+         - 预警：逾期规则配置、当前预警列表
+         - 分析：账龄分析、按客户汇总
+         - 跨模块：payment-plan/from-contract/{id}（自动按合同分期生成）
+      5. **自动化规则**：
+         - 计划自动生成：从合同金额+账期模板（30/30/40 或自定义）→ 计划
+         - 到期预警：定时任务扫描 payment_plan_item.due_date 触发
+         - 核销规则：金额匹配/容差匹配/剩余金额挂账
+         - 坏账规则：超 X 天未回款自动转坏账
+      6. **与 FOIP 现有模块衔接**：
+         - contracts（合同）→ 自动生成回款计划
+         - vouchers（发票/凭证）→ 回款核销时关联
+         - customers（客户）→ 应收账款按客户汇总
+         - projects（项目）→ 项目型 B2B 的"项目验收"作为回款计划触发的可选钩子
+         - notifications（通知）→ 逾期预警走通知中心
+         - analysis（分析）→ 账龄分析作为 dashboard 卡片
+      7. **关键 UI 页面**：
+         - 回款计划列表（按合同维度）
+         - 回款看板（按时间轴：未来 30 天到期/已逾期/已回款）
+         - 回款录入（支持批量导入银行流水）
+         - 核销工作台（未核销回款 + 对应发票/计划）
+         - 账龄分析（按 30/60/90/120+ 分桶）
+         - 客户应收账款详情
+      8. **可配置化**（"中大型通用"）：
+         - 账期模板：合同可绑定账期模板（一次性/30天/30-30-40/自定义）
+         - 逾期规则：每客户/每合同级别可覆盖
+         - 提醒频率：到期前 7/3/1 天 + 逾期后 1/7/30 天
+         - 核销容差：默认 0.01 元，可配置
+         - 坏账规则：账龄阈值可配
+      9. **定时任务**（FOIP 现状缺这个，要新设计）：
+         - 每天 0:00 扫到期回款 → 触发预警
+         - 每天 1:00 跑账龄快照
+         - 每周日扫坏账候选
+         - 用 node-cron 或 setInterval 实现，给出代码骨架（不写完整实现）
+      10. **工作量估算**：分模块人天
+      11. **风险/前置**：3-5 条
+
+      输出路径：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\otc-design.md
+      写完后再写 deliverable.md（同目录）只列：路径 + 100 字摘要 + 跟其他 P0 的衔接点
+
+      不要写完整实现，只到代码骨架级别。
+    assigned_to: architect-dev
+    verified_by: verifier
+    verify_prompt: |
+      独立验证 otc-design.md。
+      重新读 final.md 第六节 6.8 + FOIP 现有 finance 段代码 + FOIP-ARCHITECTURE.md，不依赖 producer。
+
+      PASS 标准：
+      1. 必含：完整"计划→核销→预警→分析"4 段，缺一段 FAIL
+      2. 核心实体包含 payment_plan / payment_record / payment_match / 逾期规则 / 账龄快照
+      3. 至少 3 个跨模块衔接 endpoint 合理（合同→计划、回款→发票、客户→应收）
+      4. 定时任务设计给出了具体执行时间和触发逻辑，不是空话
+      5. 配置化（账期模板/逾期规则/容差）都有可配置入口
+      6. 兼容 FOIP 现有 vouchers/payments 表（字段映射、关系）
+      7. 工作量估算量化
+      8. 不绑定单一行业（既支持项目型分期也支持产品型一次性）
+    max_retries: 2
+
+  - id: acceptance-design
+    title: 'P0-3 验收触发机制详细设计'
+    prompt: |
+      你的任务：基于调研报告 + FOIP 现有代码，为 FOIP 设计**客户验收流程 + 验收后自动触发业务动作**的详细设计。
+
+      背景：
+      - 调研报告：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\final.md，特别是第七节反直觉点 3（验收薄弱区）
+      - FOIP 源码：C:\Users\soulb\WorkBuddy\2026-06-03-17-19-46\projects\foip\
+      - 现有项目模块：projects / wbs / tasks / timesheets / milestones（验收可以挂到 milestone 上）
+      - 现有合同：contracts
+      - 现有财务：vouchers（验收后开票的钩子）
+
+      业务定位：**中大型通用**。验收不只是"项目型 B2B 的工程验收"！还包括：
+      - 货物验收（采购/到货/产品销售）
+      - 服务验收（SaaS/咨询/外包）
+      - 阶段验收（按里程碑多阶段）
+      - 一次性验收
+
+      调研报告反直觉点 3："项目型 B2B 的验收归口有 3 种——销售易归"现场服务"、金蝶归"项目模块"、纷享归"客户模块"——FOIP 不能走任何一个，要做**独立验收模块**。
+
+      设计产出：
+      1. **设计目标**：让 FOIP 有一个独立、可配置、能跨模块触发的验收机制
+      2. **核心实体**：
+         - acceptance（验收单）：验收主体、类型（货物/服务/项目阶段/一次性）、状态
+         - acceptance_item（验收明细）：每项验收内容（数量/规格/SLA指标）
+         - acceptance_criterion（验收标准）：可配置模板
+         - acceptance_signature（验收签署）：电子签/签收回执
+         - acceptance_result（验收结果）：通过/部分通过/不通过
+         - acceptance_followup（后续动作）：验收后触发的尾款开票/项目关闭/客户对账/复盘
+      3. **状态机**：草拟/提交/审核中/客户确认中/通过/部分通过/不通过/已归档
+      4. **API 契约**：8-10 个 endpoint
+         - 创建验收、添加明细、客户签署、提交结果、归档
+         - 跨模块：acceptance/from-milestone/{id}、acceptance/{id}/trigger-final-invoice、acceptance/{id}/close-project
+      5. **触发器机制**（核心！验收后要自动做什么）：
+         - 通过 → 触发尾款开票申请（→ OTC 设计的 payment_plan 标记"可开票"）
+         - 通过 → 触发项目关闭/复盘
+         - 部分通过 → 触发整改工单
+         - 不通过 → 触发回退到项目执行
+         - 客户签署 → 触发客户对账
+         - 用 event bus 设计（emit 事件 / 监听者）
+      6. **与 FOIP 现有模块衔接**：
+         - milestones（项目里程碑）→ 阶段验收的来源
+         - projects（项目）→ 验收作为项目关闭的前置条件
+         - contracts（合同）→ 验收条款从合同带入
+         - customers（客户）→ 客户对账
+         - notifications（通知）→ 验收结果通知
+         - 与 P0-2 OTC 设计对接：验收通过 → payment_plan 中"尾款"行变"可开票"
+      7. **关键 UI 页面**：
+         - 验收列表（按项目/按合同/按客户视图）
+         - 验收单详情（左侧明细+右侧时间线+签署区）
+         - 验收标准配置
+         - 验收看板（待验收/进行中/通过/不通过）
+         - 验收后动作追踪
+      8. **可配置化**：
+         - 验收类型（货物/服务/项目阶段/一次性）
+         - 验收标准模板（数量/规格/SLA/客户主观评分）
+         - 签署方式（电子签章/签收回执/邮件确认）
+         - 触发规则：哪些动作启用、哪些禁用
+         - 多语言：验收单模板可配置中英
+      9. **工作量估算**
+      10. **风险/前置**
+
+      输出路径：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\acceptance-design.md
+      写完后再写 deliverable.md（同目录）只列：路径 + 100 字摘要 + 跟其他 P0 的衔接点
+    assigned_to: architect-dev
+    verified_by: verifier
+    verify_prompt: |
+      独立验证 acceptance-design.md。
+      重新读调研报告 + FOIP 现有 milestones/projects/contracts，不依赖 producer。
+
+      PASS 标准：
+      1. 必含：核心实体、状态机、API、触发器机制、可配置化
+      2. 触发器（验收后做什么）至少设计 4 种以上动作（开票/项目关闭/对账/复盘）
+      3. 至少支持 3 种验收类型（不能只支持"项目型工程验收"）
+      4. 跟 P0-2 OTC 设计有明确的接口约定（验收通过 → payment_plan 尾款标记）
+      5. 跟 P0-1 招投标设计有衔接（招投标的中标验收？）
+      6. 跟 FOIP 现有 milestones 表能对得上
+      7. 配置化（验收类型/标准/签署/触发规则）都有
+      8. 工作量估算量化
+    max_retries: 2
+
+  - id: cross-check
+    title: '3 个 P0 设计 cross-check 一致性 + 综合补漏路线图'
+    prompt: |
+      你的任务：把 3 个 P0 设计文档（bidding-design / otc-design / acceptance-design）放在一起 review，找**设计之间的接口不一致、衔接缺漏、重复造轮子、组合场景下的问题**，并综合 3 个设计 + 调研报告，输出**FOIP 销售管理 P0 补漏综合路线图**。
+
+      输入（3 个 P0 设计的路径）：
+      - C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\bidding-design.md
+      - C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\otc-design.md
+      - C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\acceptance-design.md
+
+      调研报告：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\final.md
+
+      FOIP 源码：C:\Users\soulb\WorkBuddy\2026-06-03-17-19-46\projects\foip\
+
+      你的 deliverable 是一份路线图文档，包含：
+
+      1. **3 个 P0 设计的接口对齐矩阵**（关键！）：
+         表格列出：P0-1 招投标 ↔ P0-2 OTC ↔ P0-3 验收 之间的所有跨模块接口
+         形式：源模块 | 触发事件 | 目标模块 | 接收方 | 字段映射 | 是否有统一约定
+         例如：招投标中标 → 合同创建（合同金额从哪取？标的物怎么映射？）
+
+      2. **冲突与不一致清单**（每条 1 段说明）：
+         - 字段名/类型冲突（如一个用 snake_case 一个用 camelCase）
+         - 状态机冲突（如合同"已签订"和招投标"中标"语义重叠）
+         - 事件命名冲突（emit 的 event name 是否一致）
+         - 配置存储位置冲突（都用了 settings 表？是分还是合？）
+         - 通用工具/可复用组件的重复造轮子
+
+      3. **组合场景下的问题**（至少 3 个）：
+         - 场景 1：项目型 B2B 全流程：招投标中标 → 立项 → 执行 → 阶段验收 → 项目验收 → 尾款回款（走完 3 个 P0 走完整链路）
+         - 场景 2：产品型一次性销售：商机 → 合同 → 一次性验收 → 一次性回款
+         - 场景 3：服务型分阶段：合同（多期服务）→ 阶段验收 → 按阶段回款
+         - 场景 4：客户取消/拒收：合同取消 → 已开票红冲 → 未开票取消
+         - 每个场景下：3 个 P0 设计是否都能配合？哪里会卡住？
+
+      4. **综合路线图**（按 P0/P1/P2 排）：
+         - P0（必做，已做）：3 个 P0 设计落地
+         - P1（强烈建议）：3 个 P0 落地之后马上要做的衔接能力（如统一 event bus、统一配置中心、通用可配置字段引擎）
+         - P2（后续可做）：调研报告里非 P0 但很重要的项（CPQ 引擎、合同模板引擎、招投标报表等）
+         - 每个 P1/P2 给出：1 段说明、工作量、与 3 个 P0 的依赖关系
+
+      5. **实施顺序建议**（3 个 P0 哪个先做）：
+         - 给一个具体顺序：先做 X、再做 Y、最后做 Z
+         - 每个阶段的依赖、前置条件、可并行项
+
+      6. **整体工作量估算**：
+         - 3 个 P0 总人天
+         - 加上 P1 衔接工作的总人天
+         - 团队规模建议（前端/后端/QA 各几人）
+
+      7. **风险与回退**：
+         - 3 个 P0 中任何一个延期的回退方案
+         - "如果只做 1 个 P0 选谁"的最小方案
+
+      输出路径：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\roundmap.md
+      写完后再写 deliverable.md（同目录）只列：路径 + 100 字摘要 + 实施顺序结论
+    assigned_to: architect-dev
+    depends_on: [bidding-design, otc-design, acceptance-design]
+    verified_by: verifier
+    verify_prompt: |
+      独立验证 roundmap.md。
+      重新读 3 个 P0 设计 + 调研报告，不依赖 producer。
+
+      PASS 标准：
+      1. 必含：接口对齐矩阵、冲突清单、组合场景、综合路线图、实施顺序
+      2. 接口对齐矩阵至少 5 行（3 个 P0 之间 + 与 FOIP 现有模块）
+      3. 组合场景至少 3 个（项目型全链 + 产品型 + 服务型/取消型）
+      4. 实施顺序有明确推荐（不是"看情况"）
+      5. P1/P2 路线图跟调研报告第 8 节"排查步骤"和第 7 节"反直觉点"对得上
+      6. 工作量估算量化
+      7. 风险/回退有具体方案
+    max_retries: 1

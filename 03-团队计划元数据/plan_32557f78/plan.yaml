@@ -1,0 +1,591 @@
+version: 1
+plan:
+  name: FOIP P1 衔接设计 - event bus + 配置引擎 + 通知中枢
+  max_concurrency: 3
+  max_consecutive_failures: 2
+  max_cycles: 5
+  auto_accept: true
+  auto_reject_retries: 1
+  verifier_config:
+    default_verifiers:
+      - verifier
+    audit_sample_rate: 0
+    strict_mode: false
+tasks:
+  - id: event-bus-design
+    title: P1-1 通用事件总线详细设计
+    prompt: >
+      你的任务：为 FOIP 设计**通用事件总线（Event Bus）**详细设计。这是 3 个 P0 模块之间、3 个 P0 与现有模块之间、3 个
+      P0 与外部系统之间的解耦通信底座。
+
+
+      背景输入（必读）：
+
+      -
+      调研报告：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\final.md
+
+      - 3 个 P0 设计：
+        - C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\otc-design.md
+        - C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\acceptance-design.md
+        - C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\bidding-design.md
+      -
+      综合路线图：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\roundmap.md
+
+      - FOIP 源码：C:\Users\soulb\WorkBuddy\2026-06-03-17-19-46\projects\foip\
+        - foip-node/server.js（Node BFF，单文件 2400 行，看现有 app.get/post 风格）
+        - foip-server/internal/（Go 服务，看 router.go、middleware/、config/ 风格）
+        - FOIP-ARCHITECTURE.md 第 7 章共享知识
+
+      业务定位：**中大型通用**。
+
+
+      调研报告反直觉点 14（架构文档承诺的"SSE 实时推送"目前是 0 实现），3 个 P0 设计里都 emit 事件但没消费者 — 这就是 P1-1
+      event bus 的存在价值。
+
+
+      设计产出（必须包含全部，写到一个 markdown 文件）：
+
+
+      1. **设计目标**（1 段）：FOIP 当前 emit 事件散落在各 endpoint，event bus 把它标准化
+
+
+      2. **架构选型**（必给！要推荐一个具体方案）：
+         - 方案对比：in-process EventEmitter（Node）/ channel（Go）vs Redis pub/sub vs Kafka vs NATS
+         - 推荐方案（FOIP 现状：foip-node 是 Node BFF + foip-server 是 Go 后端 + foip-server 已用 Redis）
+         - 选 Redis Streams 还是 Redis Pub/Sub 还是要不要上 Kafka
+         - 给具体推荐 + 理由
+
+      3. **核心实体/数据模型**：
+         - event（事件）：event_id, event_type, source_module, payload, occurred_at, tenant_id, correlation_id
+         - event_subscription（订阅）：subscriber_id, event_type_pattern, target_module, target_endpoint, retry_policy
+         - event_log（事件日志）：可观测性 / 死信队列
+         - event_outbox（事务性 outbox 模式）：解决 emit 事件和业务事务的一致性问题
+         - 给出字段/类型/索引
+
+      4. **事件 schema 规范**（CloudEvents 1.0 风格）：
+         - 必含字段：id, source, type, time, datacontenttype, dataschema, subject, tenant_id
+         - event_type 命名规范：`{module}.{entity}.{action}`  如 `tender.contract.created` `acceptance.result.passed` `otc.payment.overdue`
+         - payload schema：每种 event_type 给 JSON schema 示例
+         - 列出 3 个 P0 用到的所有 event_type（从 P0 设计里反向抽取）
+            必含：
+            - 招投标：tender.created / tender.published / tender.participant.added / tender.bid.received / tender.opened / tender.evaluated / tender.won / tender.lost
+            - OTC：otc.payment_plan.generated / otc.payment.received / otc.payment.matched / otc.payment.overdue
+            - 验收：acceptance.submitted / acceptance.passed / acceptance.partial_passed / acceptance.failed / acceptance.archived
+            - 跨模块：contract.signed / project.activated / project.closed
+         - 给出至少 15-20 个 event_type 完整列表
+
+      5. **API 契约**：
+         - emit 端点（业务模块调用）：POST /api/v1/events/emit
+         - subscribe 管理端点：CRUD /api/v1/event-subscriptions
+         - event log 查询：GET /api/v1/events?type=&source=&from=&to=
+         - 重放/回放端点：POST /api/v1/events/replay
+         - 死信队列管理：GET/POST /api/v1/event-dlq
+
+      6. **可靠性机制**：
+         - 事务性 outbox 模式：业务事务和事件写入 outbox 表同事务，单独 worker 投递
+         - 至少一次投递（at-least-once）+ 消费者幂等性
+         - 重试策略：指数退避、最大重试次数
+         - 死信队列（DLQ）：超过重试次数后落入 DLQ，管理员手动处理
+         - 顺序保证：按 event_id 全局有序，partition key 设计
+
+      7. **与 FOIP 现有栈的集成**：
+         - foip-node（Node BFF）emit 事件的 helper 函数
+         - foip-server（Go 后端）emit 事件的 helper
+         - foip-web（前端）订阅 SSE 端点（不要 WebSocket，要 SSE）
+         - 跟现有 notifications 表的关系：event bus 投递 → 通知 consumer → 写 notifications 表
+         - 跟 P0-3 通知中枢的契约：event bus 是**生产者**、通知中枢是**消费者之一**
+
+      8. **关键 UI 页面**：
+         - 事件流监控（实时滚动，最近 N 分钟）
+         - 事件类型目录（树形结构）
+         - 订阅管理（增删改查）
+         - 死信队列工作台
+         - 事件重放工具
+         - 链路追踪（按 correlation_id 串）
+
+      9. **可配置化**：
+         - 事件保留期（默认 7 天，可配）
+         - 投递策略（同步/异步/批量）
+         - 重试参数（可按 event_type 覆盖）
+         - 死信通知规则
+
+      10. **代码骨架**（关键！）：
+         - Node 端 EventBus 类（伪代码 + 接口定义）
+         - Go 端 EventBus publisher + consumer
+         - outbox 表 DDL
+         - DLQ 表 DDL
+         - 不要写完整实现
+
+      11. **工作量估算**：分模块人天
+
+      12. **风险/前置**：3-5 条
+
+
+      输出路径：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\event-bus-design.md
+
+      写完后再写 deliverable.md（同目录）只列：路径 + 100 字摘要 + 跟其他 P1/P0 的衔接点
+    verify_prompt: >
+      独立验证 event-bus-design.md。
+
+      重新读 3 个 P0 设计 + 综合路线图 + FOIP 源码（foip-node/server.js emit 模式 + foip-server
+      Go 风格），不依赖 producer。
+
+
+      PASS 标准（全部满足才能 PASS）：
+
+      1. 必含：架构选型（明确推荐一个方案）、核心实体、事件 schema 规范（CloudEvents 风格）、API 契约、可靠性机制、UI
+      草图、代码骨架
+
+      2. event_type 至少列出 15 个，且全部从 3 个 P0 设计反向抽取并对齐
+
+      3. 推荐方案要具体到 Redis Streams/Pub-Sub/Kafka 之一，不能含糊
+
+      4. 事务性 outbox 模式有设计（不是"待定"）
+
+      5. 死信队列 + 重试 + 幂等 都给具体方案
+
+      6. SSE 订阅端点有设计（不是 WebSocket）
+
+      7. 跟 P0-3 通知中枢有明确边界（event bus 生产 / 通知中枢消费）
+
+      8. 跟 FOIP 现有 Node/Go 栈的集成点有具体代码骨架
+
+      9. 至少 5 个 UI 页面
+
+      10. 工作量估算量化
+    assigned_to: architect-dev
+    role: produce
+    verified_by: verifier
+    depends_on: []
+    gates: []
+    max_retries: 2
+    timeout_ms: 900000
+    hang_alert_after_ms: 900000
+  - id: config-engine-design
+    title: P1-2 通用配置引擎详细设计
+    prompt: >
+      你的任务：为 FOIP 设计**通用配置引擎（Configuration Engine）**详细设计。这是 3 个 P0
+      模块"中大型通用"承诺的底座——招投标类型、账期模板、验收标准等所有"枚举+可配置"逻辑都依赖它。
+
+
+      背景输入（必读）：
+
+      - 调研报告：final.md（强调"中大型通用"定位和"不绑死项目型 B2B"）
+
+      - 3 个 P0 设计里的"可配置化"章节（OTC 的账期模板/逾期规则、验收的验收类型/标准模板、招投标的采购方式/评分规则）
+
+      - FOIP 现有 code_rules/business_types 表（架构承诺过但实现 stub）
+
+      - FOIP-ARCHITECTURE.md
+
+      - foip-server/migrations/001_init_schema.sql
+
+      - foip-node/server.js（看现有 system/code-rules 端点）
+
+
+      业务定位：**中大型通用**。配置引擎的核心价值是让**业务配置不需要发版**——加一种招投标方式、新一种账期模板、新一种验收标准，运营在后台改一下就生效。
+
+
+      设计产出：
+
+
+      1. **设计目标**：FOIP 业务配置的去代码化
+
+
+      2. **核心实体**：
+         - config_schema（配置 schema 定义）：config_key, display_name, module, value_type（enum/json/number/text/date）, allowed_values, validation_rules, default_value, is_multi, is_required, ui_component
+         - config_value（配置值）：tenant_id, config_key, value, effective_from, effective_to
+         - config_version（配置版本）：每次改 value 留版本，支持回滚
+         - config_audit（变更审计）：谁在什么时间改了什么值
+         - 字段/类型/索引/约束
+
+      3. **配置域划分**（必给！按模块归类）：
+         - 招投标域：tender.types、tender.scoring.methods、tender.bid.types、tender.evaluation.rules
+         - OTC 域：otc.accounting_period.templates、otc.overdue.rules、otc.match.tolerance、otc.bad_debt.threshold
+         - 验收域：acceptance.types、acceptance.criteria.templates、acceptance.signature.methods、acceptance.trigger.actions
+         - 通用域：customer.industries、customer.levels、opportunity.stages、contract.types
+         - 系统域：tenant.settings、ui.theme、notification.channels
+         - 至少 20 个 config_key 全列表
+
+      4. **配置类型系统**：
+         - 基础类型：string / number / boolean / date / enum
+         - 复合类型：json（任意结构）、list（枚举多选）、reference（引用其他 config）
+         - 表达式类型：expr（简单表达式，如 `amount > 100000 ? "high" : "low"`）— 谨慎用，给 scope 限制
+         - 校验规则：min/max/pattern/regex/required/depends_on
+         - 至少给出 3 种类型的 DDL/JSON schema 示例
+
+      5. **API 契约**：
+         - schema 管理：CRUD /api/v1/configs/schema
+         - 值管理：CRUD /api/v1/configs/values
+         - 按 key 查值（业务模块调用）：GET /api/v1/configs/value/:key
+         - 批量查：POST /api/v1/configs/values:batch
+         - 版本回滚：POST /api/v1/configs/values/:id/rollback
+         - 审计查询：GET /api/v1/configs/audit
+         - 导出导入：GET/POST /api/v1/configs/export, /import
+
+      6. **租户隔离与覆盖**：
+         - tenant_id 维度隔离（FOIP 现有 46 表都有 tenant_id，配置要一致）
+         - 全局默认值 + 租户覆盖
+         - 租户 A 改了不影响租户 B
+         - 优先级：租户级 > 全局默认
+
+      7. **版本与生效**：
+         - 改了立即生效还是定时生效？
+         - 改了是否需要"重新加载"（in-memory cache 失效）
+         - 灰度发布：让 A 租户先看新值，B 租户看旧值
+         - 给具体实现：内存缓存 + watch 失效 + 定时 rehash
+
+      8. **前端配置 UI 框架**（关键！）：
+         - 通用配置编辑器：自动根据 config_schema 渲染表单
+         - 支持的 UI 组件：select / multi-select / number-input / date-picker / json-editor / expression-editor
+         - 配置分组（按模块 + 按子域）
+         - 变更预览（diff 视图）
+         - 给出配置编辑器主页面布局 + 一个具体配置项（如"账期模板"）的编辑界面草图
+
+      9. **与 P0 的具体集成点**（必给！）：
+         - 招投标：tender.types 决定新建招投标时下拉选项、tender.scoring.methods 决定评标工作台
+         - OTC：otc.accounting_period.templates 决定新建合同时自动生成回款计划、otc.overdue.rules 决定 cron 预警
+         - 验收：acceptance.types 决定新建验收时下拉、acceptance.criteria.templates 决定验收单明细字段
+         - 给出 6+ 个具体集成代码片段（伪代码或 ORM model 风格）
+
+      10. **代码骨架**：
+         - Node 端 ConfigService 类
+         - Go 端 ConfigProvider
+         - 前端 ConfigEditor 组件
+         - 缓存失效机制
+
+      11. **工作量估算**
+
+      12. **风险/前置**
+
+
+      输出路径：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\config-engine-design.md
+
+      写完后再写 deliverable.md（同目录）只列：路径 + 100 字摘要 + 跟其他 P1/P0 的衔接点
+    verify_prompt: >
+      独立验证 config-engine-design.md。
+
+      重新读 3 个 P0 设计的"可配置化"章节 + FOIP 现有 code_rules/business_types 表 +
+      FOIP-ARCHITECTURE.md，不依赖 producer。
+
+
+      PASS 标准：
+
+      1. 必含：核心实体、配置域划分、配置类型系统、API 契约、租户隔离、版本/生效、前端 UI 框架、与 P0 集成点、代码骨架
+
+      2. config_key 至少列出 20 个且按 5+ 域归类
+
+      3. 至少 4 种配置类型（string/number/enum/json）
+
+      4. 租户隔离 + 租户级覆盖机制明确
+
+      5. 跟 3 个 P0 的集成点至少 6 个具体例子（不能是"可以集成"这种空话）
+
+      6. 前端配置编辑器有 UI 草图
+
+      7. 版本/生效机制明确（不是"待讨论"）
+
+      8. 工作量估算量化
+    assigned_to: architect-dev
+    role: produce
+    verified_by: verifier
+    depends_on: []
+    gates: []
+    max_retries: 2
+    timeout_ms: 900000
+    hang_alert_after_ms: 900000
+  - id: notify-hub-design
+    title: P1-3 通知中枢详细设计
+    prompt: >
+      你的任务：为 FOIP 设计**通知中枢（Notification Hub）**详细设计。这是 P1-1 event bus
+      的消费者之一——把业务事件路由到具体的通知通道（站内信/钉钉/飞书/企业微信/邮件/SMS/webhook）。
+
+
+      背景输入（必读）：
+
+      - 调研报告 final.md（"通知/消息中心"评分 1/5，是横向能力的 9 大空洞之一）
+
+      - P0-1/2/3 三个设计里所有"emit 通知"的场景
+
+      - P1-1 event bus 设计（消费方契约）
+
+      - P1-2 配置引擎设计（通知通道配置化）
+
+      - FOIP 现有 notifications 表（foip-node/server.js 已有 GET
+      /api/v1/notifications、markRead）
+
+      - FOIP 现有 Header 铃铛组件（NotificationCenter.tsx 硬编码 3 条假数据，需要重做）
+
+      - foip-node/server.js（看现有通知端点）
+
+
+      业务定位：**中大型通用**。通知中枢要支持：
+
+      - 站内信（in-app，FOIP 内置）
+
+      - 钉钉机器人 webhook
+
+      - 飞书机器人 webhook
+
+      - 企业微信 webhook
+
+      - 邮件（SMTP）
+
+      - 短信（API 接入，预留接口）
+
+      - 通用 HTTP webhook（对接第三方）
+
+
+      设计产出：
+
+
+      1. **设计目标**：把 FOIP 当前的"通知 = 人工"现状改成"事件驱动 + 多通道路由"
+
+
+      2. **架构总览图**：mermaid 画
+         - event bus emit event
+         - notification hub subscribe
+         - router 根据订阅规则分派
+         - 各 channel adapter 发送
+         - log 落库
+
+      3. **核心实体**：
+         - notification（站内信表）：id, user_id, type, title, content, link, read_at, source_event_id, tenant_id
+         - notification_template（模板）：template_key, channel, subject_template, body_template, variables_schema, locale
+         - notification_subscription（订阅）：user_id, event_type, channels[], enabled, frequency（实时/汇总/免打扰）
+         - notification_channel_config（通道配置）：tenant_id, channel_type, config_json（webhook URL / SMTP / API key 等）
+         - notification_log（发送日志）：notification_id, channel, status, sent_at, error
+         - notification_dead_letter（死信）：发送失败重试 N 次后落 DLQ
+         - 字段/类型/索引
+
+      4. **模板引擎**：
+         - Handlebars 还是 EJS 还是 Mustache？选一个具体方案 + 理由
+         - 变量：{{user.name}} {{entity.amount}} {{link.to}} 风格
+         - 多语言：i18n key，按用户 locale 渲染
+         - 给一个"招投标中标通知"模板示例
+
+      5. **路由规则**：
+         - 默认规则：什么事件类型 → 什么用户 → 什么通道
+         - 规则引擎：能写"if event.priority == 'high' then 飞书 + 短信 else 站内信"
+         - 用户偏好覆盖：用户关掉飞书就只发站内信
+         - 静默时段：晚上 10 点到早上 8 点不打扰
+         - 频率限制：同一类事件 1 分钟内最多 1 条
+
+      6. **通道适配器**：
+         - 每个通道给一个适配器接口
+         - 钉钉：webhook URL + signature 签名算法（必给代码骨架）
+         - 飞书：webhook URL + 加签（必给代码骨架）
+         - 企业微信：webhook + markdown 支持
+         - 邮件：nodemailer（SMTP） / SendGrid API
+         - SMS：阿里云/腾讯云 API 适配器（接口预留）
+         - 通用 webhook：POST + retry + signature
+
+      7. **API 契约**：
+         - 站内信查询：GET /api/v1/notifications（分页 + 筛选未读）
+         - 标记已读：POST /api/v1/notifications/:id/read、批量
+         - 未读数：GET /api/v1/notifications/unread-count
+         - 模板管理：CRUD /api/v1/notification-templates
+         - 订阅管理：CRUD /api/v1/notification-subscriptions（按用户/角色）
+         - 通道配置：CRUD /api/v1/notification-channels
+         - 发送日志：GET /api/v1/notification-logs
+         - 测试发送：POST /api/v1/notifications/test（运营调试用）
+
+      8. **实时推送**（核心！解决调研报告反直觉点 14）：
+         - SSE 端点：GET /api/v1/notifications/stream
+         - 心跳 + 重连机制
+         - 浏览器 EventSource 集成
+         - 跟 P1-1 event bus 的契约：event bus → notification hub 内部 queue → 推 SSE
+         - 给 Node SSE 代码骨架
+
+      9. **前端 UI**：
+         - Header 铃铛：未读数 badge、点开下拉列表、SSE 实时更新
+         - 通知中心页面：分页列表、按类型/已读筛选、点击跳转 link
+         - 通知设置页面：用户偏好、订阅管理、静默时段
+         - 模板编辑器：后台给运营用
+         - 通道配置：后台给管理员用
+         - 至少 5 个页面草图
+
+      10. **可配置化（依赖 P1-2）**：
+         - 哪些通知通道启用
+         - 各通道的 webhook URL / API key
+         - 默认路由规则
+         - 频率限制阈值
+         - 静默时段
+
+      11. **与 P0 的具体集成点**（必给！）：
+         - OTC：payment_plan 逾期 → 给财务/销售发通知
+         - 验收：acceptance 通过 → 给销售/项目/客户发通知
+         - 招投标：tender 即将开标 → 给参与方发通知
+         - 跟 P1-1 event bus 的契约清晰
+
+      12. **代码骨架**：
+         - Node NotificationHub 类
+         - 各 channel adapter 伪代码
+         - SSE 端点代码
+         - 模板渲染示例
+
+      13. **工作量估算**
+
+      14. **风险/前置**
+
+
+      输出路径：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\notify-hub-design.md
+
+      写完后再写 deliverable.md（同目录）只列：路径 + 100 字摘要 + 跟其他 P1/P0 的衔接点
+    verify_prompt: >
+      独立验证 notify-hub-design.md。
+
+      重新读 3 个 P0 设计的"事件/触发器"章节 + P1-1 event bus 设计 + FOIP 现有 notifications 表 +
+      FOIP-ARCHITECTURE.md，不依赖 producer。
+
+
+      PASS 标准：
+
+      1. 必含：核心实体、模板引擎、路由规则、通道适配器、API 契约、SSE 实时推送、前端 UI、可配置化、与 P0 集成点、代码骨架
+
+      2. 通道适配器至少 5 个（站内信/钉钉/飞书/企微/邮件）+ 通用 webhook
+
+      3. 钉钉和飞书的 webhook 签名算法在代码骨架里有具体实现
+
+      4. SSE 端点有具体代码（不是 WebSocket）
+
+      5. 路由规则引擎有 if-else 表达式或决策表，不是"由配置决定"空话
+
+      6. 跟 P1-1 event bus 有明确接口契约（不是"待定"）
+
+      7. 跟 P1-2 配置引擎有明确依赖（哪些配置项）
+
+      8. 至少 5 个前端 UI 页面草图
+
+      9. 跟 3 个 P0 的集成点至少 5 个具体例子
+
+      10. 工作量估算量化
+    assigned_to: architect-dev
+    role: produce
+    verified_by: verifier
+    depends_on: []
+    gates: []
+    max_retries: 2
+    timeout_ms: 900000
+    hang_alert_after_ms: 900000
+  - id: p1-cross-check
+    title: 3 个 P1 设计 cross-check + P0+P1 整合架构总图
+    prompt: >
+      你的任务：把 3 个 P1 设计文档放在一起 review，找衔接问题、接口不一致、组合场景问题，并综合 3 个 P1 + 3 个 P0 +
+      调研报告，输出**P0+P1 整合架构总图 + 实施顺序 v2**。
+
+
+      输入（7 份文档）：
+
+      - 3 个 P0 设计（已在 design-plans/ 下）：
+        - otc-design.md / acceptance-design.md / bidding-design.md
+      - 3 个 P1 设计（同目录）：
+        - event-bus-design.md / config-engine-design.md / notify-hub-design.md
+      - 综合路线图 roundmap.md（已存在，是 P0-only 版）
+
+      - 调研报告 final.md
+
+
+      FOIP 源码：C:\Users\soulb\WorkBuddy\2026-06-03-17-19-46\projects\foip\
+
+
+      你的 deliverable 文档：P0+P1 整合路线图（roundmap-v2.md）
+
+
+      内容：
+
+      1. **整合架构总图**（mermaid）：所有 6 个模块（P0-1/2/3 + P1-1/2/3）+ FOIP
+      现有模块（customer/contract/opportunity/project/notification/auth）+
+      外部（钉钉/飞书/ERP/邮件）的全景
+         - 哪些是 P0 业务模块
+         - 哪些是 P1 横向能力
+         - 哪些是外部依赖
+         - 事件流方向
+
+      2. **3 个 P1 之间的接口对齐矩阵**：
+         - P1-1 event bus ↔ P1-2 配置引擎：event_type 是否要从配置引擎读？channel config 是否要 emit 事件？
+         - P1-1 event bus ↔ P1-3 通知中枢：订阅契约
+         - P1-2 配置引擎 ↔ P1-3 通知中枢：通知通道配置由配置引擎管
+         - 至少 5 行
+
+      3. **P1 ↔ P0 接口对齐**（关键！）：
+         - P1-1 event bus emit 的 15+ 事件类型，P0 三方消费哪些？
+         - P1-2 配置引擎管的 20+ config_key，P0 三方依赖哪些？
+         - P1-3 通知中枢触发的通知，P0 三方在哪些场景下要发？
+         - 表格化，源模块/目标模块/字段映射/事件名
+
+      4. **冲突/不一致清单**（每条 1 段）：
+         - 事件名命名冲突（一个用 dotted 一个用 snake_case）
+         - config_key 冲突（不同 P0 用了相同 key）
+         - 通知路由规则冲突
+         - 通用工具/可复用组件的重复造轮子
+         - 数据库表命名风格不一致
+
+      5. **6 模块组合场景验证**（至少 4 个）：
+         - 场景 1：项目型 B2B 全流程：招投标中标 → 立项 → 项目执行 → 阶段验收 → 项目验收 → 尾款回款（6 模块全走）
+         - 场景 2：产品型销售：商机 → 合同 → 一次性验收 → 一次性回款（无招投标）
+         - 场景 3：逾期回款：payment_plan 逾期 → event bus 触发 → 通知中枢 → 销售钉钉收到
+         - 场景 4：客户拒收：合同变更 → 验收失败 → 整改工单 → 重新验收
+         - 场景 5：配置变更：新加一种"询比价"采购方式 → 配置引擎改 → 招投标下拉立刻出现（不发版）
+         - 每个场景下：6 模块是否都配合？哪里会卡住？
+
+      6. **P0+P1 整合实施顺序 v2**：
+         - 阶段 0：P1 底座（先做哪个 P1？建议 P1-2 配置引擎 + P1-1 event bus 一起，然后 P1-3 通知中枢）
+         - 阶段 1：P0-2 OTC（数据/业务依赖最重）
+         - 阶段 2：P0-3 验收
+         - 阶段 3：P0-1 招投标
+         - 每个阶段：依赖、前置、可并行项、关键里程碑
+         - 跨阶段依赖图（mermaid）
+
+      7. **整体工作量与团队**：
+         - P0 总人天（引用 roundmap.md）
+         - P1 总人天（合计 3 个 P1）
+         - 全部 P0+P1 总人天
+         - 推荐团队规模（前端 / 后端 / QA / 配置 / 架构师）
+
+      8. **风险与回退**：
+         - P1 任何一个延期的影响
+         - "只做 P0 不做 P1"能不能跑？能跑但有耦合代价（具体代价）
+         - "只做 1 个 P1 选谁"（推荐 P1-2 配置引擎 + P1-1 event bus）
+
+      9. **架构演进路径**：
+         - 阶段 1（最小可用）：P0-2 OTC + P1-1 event bus（最小）
+         - 阶段 2：补 P1-2 配置引擎 + P1-3 通知中枢
+         - 阶段 3：P0-3 验收
+         - 阶段 4：P0-1 招投标
+         - 阶段 5：P2 报表/CPQ/合同模板引擎
+         - 每个阶段的可观测成功标志
+
+      10. **与调研报告"7 模块成熟度"对比**：原来 46 表 188 接口的成熟度，新设计落地后变成什么样
+
+
+      输出路径：C:\Users\soulb\.mavis\agents\mavis\workspace\.opencode\tmp\mavis-deep-research\20260608-131132-foip-crm-sales-research\design-plans\roundmap-v2.md
+
+      写完后再写 deliverable.md（同目录）只列：路径 + 100 字摘要 + 推荐实施顺序
+
+
+      风格：跟 roundmap.md 保持一致（接口对齐矩阵、冲突清单、组合场景、路线图）
+    verify_prompt: |
+      独立验证 roundmap-v2.md。
+      重新读 6 份设计（3 P0 + 3 P1）+ 调研报告 + roundmap.md，不依赖 producer。
+
+      PASS 标准：
+      1. 必含：整合架构总图、P1 之间接口对齐、P1↔P0 接口对齐、冲突清单、组合场景（≥4）、P0+P1 实施顺序 v2、工作量
+      2. 整合架构图清晰（mermaid）
+      3. P1↔P0 接口对齐至少 8 行（不能少于 P0 设计里的 3 个 emit 场景 × 至少 2 个 P1）
+      4. 组合场景至少 4 个
+      5. 实施顺序 v2 跟 roundmap.md 的 P0 推荐顺序保持一致（没有矛盾）
+      6. 工作量 + 团队规模具体
+      7. 风险/回退有具体方案
+      8. 架构演进路径分阶段且可衡量
+    assigned_to: architect-dev
+    role: produce
+    verified_by: verifier
+    depends_on:
+      - event-bus-design
+      - config-engine-design
+      - notify-hub-design
+    gates: []
+    max_retries: 1
+    timeout_ms: 900000
+    hang_alert_after_ms: 900000

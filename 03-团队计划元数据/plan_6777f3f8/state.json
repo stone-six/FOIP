@@ -1,0 +1,140 @@
+{
+  "plan_id": "plan_6777f3f8",
+  "status": "completed",
+  "owner_session_id": "mvs_4c367ac8fe154ee1b0d441cd13abcd82",
+  "owner_agent_name": "Mavis",
+  "cycle": 5,
+  "phase": "completed",
+  "results": [
+    {
+      "task_id": "step-1-background",
+      "status": "done",
+      "attempt": 1,
+      "producer_session_id": "mvs_fe25729116744956b19f4bbb4f0ff441",
+      "producer_agent": "general",
+      "verifier_results": [],
+      "verdict_summary": "Skipped (verify off, reason: file-input deep-research pipeline — each step produces a canonical file for the next step; correctness is enforced by the next step's read or the owner's final delivery, not by per-step verifiers)",
+      "gate_results": [],
+      "started_at": 1780895597139,
+      "finished_at": 1780895894243,
+      "timeout_extended_ms": 0,
+      "timeout_deadline_at": 1780896497139,
+      "keepalive_count": 0,
+      "wake_failures": 0,
+      "dispatch_failure_count": 0,
+      "memory_triggered": true
+    },
+    {
+      "task_id": "step-2-judgment",
+      "status": "done",
+      "attempt": 1,
+      "producer_session_id": "mvs_19fdcdd979fd4fe4a84ced73947102c9",
+      "producer_agent": "general",
+      "verifier_results": [],
+      "verdict_summary": "Skipped (verify off, reason: file-input deep-research pipeline — each step produces a canonical file for the next step; correctness is enforced by the next step's read or the owner's final delivery, not by per-step verifiers)",
+      "gate_results": [],
+      "started_at": 1780896006271,
+      "finished_at": 1780896224250,
+      "timeout_extended_ms": 0,
+      "timeout_deadline_at": 1780896906271,
+      "keepalive_count": 0,
+      "wake_failures": 0,
+      "dispatch_failure_count": 0,
+      "memory_triggered": true
+    },
+    {
+      "task_id": "step-3-analysis",
+      "status": "done",
+      "attempt": 1,
+      "producer_session_id": "mvs_945c808fec8f48269b78c0aee166352c",
+      "producer_agent": "general",
+      "verifier_results": [],
+      "verdict_summary": "Skipped (verify off, reason: file-input deep-research pipeline — each step produces a canonical file for the next step; correctness is enforced by the next step's read or the owner's final delivery, not by per-step verifiers)",
+      "gate_results": [],
+      "started_at": 1780896246326,
+      "finished_at": 1780896752622,
+      "timeout_extended_ms": 0,
+      "timeout_deadline_at": 1780897146326,
+      "keepalive_count": 0,
+      "wake_failures": 0,
+      "dispatch_failure_count": 0,
+      "memory_triggered": true
+    },
+    {
+      "task_id": "step-4-research",
+      "status": "done",
+      "attempt": 1,
+      "producer_session_id": "mvs_04cf139d39c74b93a8bf22773664bab5",
+      "producer_agent": "general",
+      "verifier_results": [],
+      "verdict_summary": "Skipped (verify off, reason: file-input deep-research pipeline — each step produces a canonical file for the next step; correctness is enforced by the next step's read or the owner's final delivery, not by per-step verifiers)",
+      "gate_results": [],
+      "started_at": 1780896774901,
+      "finished_at": 1780897814313,
+      "timeout_extended_ms": 0,
+      "timeout_deadline_at": 1780899474909,
+      "hang_alert_sent_for_attempt": 0,
+      "keepalive_count": 1,
+      "last_deliverable_bytes": 0,
+      "wake_failures": 0,
+      "dispatch_failure_count": 0,
+      "memory_triggered": true
+    },
+    {
+      "task_id": "step-5-writing",
+      "status": "done",
+      "attempt": 1,
+      "producer_session_id": "mvs_d9d60cd17fb64d95993df7f68a589b37",
+      "producer_agent": "general",
+      "verifier_results": [],
+      "verdict_summary": "Skipped (verify off, reason: file-input deep-research pipeline — each step produces a canonical file for the next step; correctness is enforced by the next step's read or the owner's final delivery, not by per-step verifiers)",
+      "gate_results": [],
+      "started_at": 1780897835336,
+      "finished_at": 1780898118223,
+      "timeout_extended_ms": 0,
+      "timeout_deadline_at": 1780898735336,
+      "keepalive_count": 0,
+      "wake_failures": 0,
+      "dispatch_failure_count": 0,
+      "memory_triggered": true
+    }
+  ],
+  "dynamic_tasks": [],
+  "task_overrides": {},
+  "consecutive_failures": 0,
+  "cycle_started_at": 1780897833982,
+  "engine_sessions": {
+    "mvs_fe25729116744956b19f4bbb4f0ff441": {
+      "task_id": "step-1-background",
+      "role": "producer",
+      "agent_name": "general",
+      "spawned_at": 1780895597127
+    },
+    "mvs_19fdcdd979fd4fe4a84ced73947102c9": {
+      "task_id": "step-2-judgment",
+      "role": "producer",
+      "agent_name": "general",
+      "spawned_at": 1780896006269
+    },
+    "mvs_945c808fec8f48269b78c0aee166352c": {
+      "task_id": "step-3-analysis",
+      "role": "producer",
+      "agent_name": "general",
+      "spawned_at": 1780896246323
+    },
+    "mvs_04cf139d39c74b93a8bf22773664bab5": {
+      "task_id": "step-4-research",
+      "role": "producer",
+      "agent_name": "general",
+      "spawned_at": 1780896774887
+    },
+    "mvs_d9d60cd17fb64d95993df7f68a589b37": {
+      "task_id": "step-5-writing",
+      "role": "producer",
+      "agent_name": "general",
+      "spawned_at": 1780897835331
+    }
+  },
+  "created_at": 1780895527683,
+  "updated_at": 1780898134338
+}

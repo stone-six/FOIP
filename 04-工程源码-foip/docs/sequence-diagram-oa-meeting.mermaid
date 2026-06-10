@@ -1,0 +1,25 @@
+sequenceDiagram
+    actor User as 员工
+    participant OAPage as OA管理页面
+    participant RoomSvc as MeetingRoomService
+    participant DB as PostgreSQL
+    participant Notify as NotificationService
+
+    User->>OAPage: 打开会议室预约日历
+    OAPage->>RoomSvc: GetCalendar(date_range)
+    RoomSvc->>DB: SELECT bookings JOIN rooms WHERE booking_date BETWEEN
+    RoomSvc-->>OAPage: 日历数据 [{room_id, time_slots, bookings}]
+
+    User->>OAPage: 选择会议室+时段，提交预约
+    OAPage->>RoomSvc: CheckConflict(room_id, date, start_time, end_time)
+    RoomSvc->>DB: SELECT bookings WHERE room_id AND date AND time overlaps
+    alt 存在冲突
+        RoomSvc-->>OAPage: 返回冲突详情 [{booking_id, title, user_name, time}]
+        OAPage-->>User: 展示冲突信息，建议修改时间
+    else 无冲突
+        RoomSvc-->>OAPage: 无冲突
+        OAPage->>RoomSvc: CreateBooking(room_id, date, start_time, end_time)
+        RoomSvc->>DB: INSERT meeting_booking
+        RoomSvc->>Notify: 通知参会人员
+        RoomSvc-->>OAPage: 预约成功
+    end

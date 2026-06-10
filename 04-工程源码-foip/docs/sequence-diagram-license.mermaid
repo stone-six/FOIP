@@ -1,0 +1,44 @@
+sequenceDiagram
+    participant Admin as 系统管理员
+    participant Server as foip-server
+    participant LicenseMod as License模块
+    participant DB as PostgreSQL
+    participant Notify as NotificationService
+
+    Note over Server: 服务启动
+    Server->>LicenseMod: LoadLicense()
+    LicenseMod->>DB: SELECT license FROM licenses ORDER BY created_at DESC LIMIT 1
+    alt License 文件存在
+        LicenseMod->>LicenseMod: RSA 签名验证
+        alt 签名有效
+            LicenseMod->>LicenseMod: 检查有效期、用户数、模块权限
+            LicenseMod-->>Server: License 验证通过，加载模块开关
+        else 签名无效
+            LicenseMod-->>Server: License 无效，服务进入只读模式
+        end
+    else License 文件不存在
+        LicenseMod-->>Server: 无 License，服务拒绝启动（提示激活）
+    end
+
+    Note over Server: 运行中
+    Admin->>Server: POST /license/activate (上传 license.key)
+    Server->>LicenseMod: Activate(license_file)
+    LicenseMod->>LicenseMod: RSA 签名验证
+    LicenseMod->>DB: INSERT license
+    LicenseMod-->>Server: 激活成功，重新加载模块开关
+
+    Note over Server: 每次 API 请求
+    Server->>LicenseMod: CheckLicense(module)
+    alt 模块未授权
+        LicenseMod-->>Server: 403 Forbidden
+    else 用户数超限
+        LicenseMod-->>Server: 403 Forbidden (仅限 POST/PUT)
+    else 通过
+        LicenseMod-->>Server: OK
+    end
+
+    Note over LicenseMod: 定时检查（每日）
+    LicenseMod->>DB: SELECT license
+    alt 距到期 <= 30天
+        LicenseMod->>Notify: 发送 License 到期预警
+    end

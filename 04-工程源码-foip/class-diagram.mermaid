@@ -1,0 +1,122 @@
+erDiagram
+    %% ========== 系统管理 ==========
+    User ||--o{ UserRole : has
+    User }o--|| Organization : belongs_to
+    User ||--o{ ApprovalAction : performs
+    User ||--o{ Notification : receives
+    User ||--o{ AuditLog : generates
+
+    Role ||--o{ UserRole : assigned
+    Role ||--o{ RolePermission : has
+
+    Organization ||--o{ Organization : parent
+    Organization ||--o{ Employee : has
+
+    BusinessType ||--o{ Project : configures
+    BusinessType ||--o{ CodeRule : uses
+
+    ApprovalTemplate ||--o{ ApprovalInstance : generates
+    ApprovalTemplate ||--o{ ApprovalNode : contains
+
+    %% ========== License ==========
+    License ||--o{ LicenseModule : includes
+
+    %% ========== 人力资源 ==========
+    Employee ||--o{ Rate : has
+    Employee }o--|| Organization : belongs_to
+    Employee ||--o{ Timesheet : fills
+    Employee ||--o{ Expense : submits
+    Employee ||--o{ Attendance : clocks
+
+    Rate }o--|| Employee : for
+
+    %% ========== 销售管理 ==========
+    Customer ||--o{ Contact : has
+    Customer ||--o{ Opportunity : generates
+    Customer ||--o{ Contract : signs
+
+    Opportunity ||--o{ Quotation : produces
+    Opportunity }o--|| Customer : belongs_to
+
+    Quotation ||--o{ QuotationItem : contains
+    Quotation ||--o| Contract : converts_to
+
+    Contract ||--o| Opportunity : from
+    Contract ||--|| Project : creates
+    Contract ||--o{ Payment : receives
+
+    %% ========== 项目管理 ==========
+    Project ||--o{ WBS : decomposed_into
+    Project }o--|| Contract : from
+    Project ||--o{ Milestone : has
+    Project ||--o{ CostRecord : accumulates
+
+    WBS ||--o{ WBS : parent
+    WBS ||--o{ Task : contains
+
+    Task ||--o{ Timesheet : tracked_by
+    Task }o--|| WBS : belongs_to
+
+    Timesheet }o--|| Task : for
+    Timesheet }o--|| Employee : by
+
+    Milestone ||--o{ RevenueRecord : triggers
+
+    %% ========== 财务管理 ==========
+    Timesheet ||--o{ CostRecord : generates
+    Expense ||--o{ CostRecord : generates
+
+    CostRecord }o--|| Project : charged_to
+    CostRecord ||--o| VoucherItem : maps_to
+
+    RevenueRecord }o--|| Contract : from
+    RevenueRecord ||--o| VoucherItem : maps_to
+
+    Voucher ||--o{ VoucherItem : contains
+
+    Payment }o--|| Contract : against
+
+    ApprovalInstance ||--o{ Contract : approves
+    ApprovalInstance ||--o{ Project : approves
+    ApprovalInstance ||--o{ Expense : approves
+    ApprovalInstance ||--o{ Timesheet : approves
+    ApprovalInstance ||--o{ Leave : approves
+    ApprovalInstance ||--o{ Overtime : approves
+    ApprovalInstance ||--o{ BusinessTrip : approves
+    ApprovalInstance ||--o{ MeetingBooking : approves
+    ApprovalInstance ||--o{ AssetBorrow : approves
+    ApprovalInstance ||--o{ SealBorrow : approves
+    ApprovalInstance ||--o{ VehicleDispatch : approves
+    ApprovalInstance ||--o{ Reception : approves
+
+    %% ========== OA 行政办公 ==========
+    Announcement ||--o{ AnnouncementRead : tracked_by
+    Announcement }o--|| User : published_by
+
+    Employee ||--o{ Leave : applies
+    Employee ||--o{ Overtime : applies
+    Employee ||--o{ BusinessTrip : applies
+
+    MeetingRoom ||--o{ MeetingEquipment : has
+    MeetingRoom ||--o{ MeetingBooking : reserved
+    MeetingBooking }o--|| User : booked_by
+
+    Asset ||--o{ AssetBorrow : borrowed
+    Asset ||--o{ AssetInventory : inventoried
+    Asset }o--|| Organization : belongs_to
+
+    Seal ||--o{ SealBorrow : borrowed
+    SealBorrow }o--|| User : borrowed_by
+
+    Vehicle ||--o{ VehicleDispatch : dispatched
+    VehicleDispatch }o--|| Driver : driven_by
+    Driver ||--o{ DriverSchedule : scheduled
+
+    Reception ||--o{ ReceptionResource : links
+    Reception }o--|| User : applied_by
+
+    %% ========== ERP 适配 ==========
+    ERPConfig ||--o{ Voucher : pushes_to
+
+    %% ========== 审计 ==========
+    AuditLog }o--|| User : by

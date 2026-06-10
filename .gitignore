@@ -1,0 +1,59 @@
+# ==================== IDE & Editor ====================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ==================== Go ====================
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+foip-server
+foip-server.exe
+
+# Test binary
+*.test
+
+# Output of go coverage
+*.out
+
+# Dependency directories
+vendor/
+
+# ==================== Node / Frontend ====================
+node_modules/
+.pnp
+.pnp.js
+dist/
+build/
+.next/
+.nuxt/
+.cache/
+
+# ==================== Environment & Config ====================
+.env
+.env.local
+.env.production
+.env.development
+*.local.yaml
+
+# ==================== Logs ====================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ==================== OS ====================
+Desktop.ini
+
+# ==================== Docker ====================
+# Docker volumes/data
+data/
+pgdata/

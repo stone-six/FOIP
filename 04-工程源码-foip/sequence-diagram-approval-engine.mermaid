@@ -1,0 +1,57 @@
+sequenceDiagram
+    participant Biz as 业务模块
+    participant Engine as ApprovalEngine
+    participant CondEngine as ConditionEngine
+    participant DB as PostgreSQL
+    participant Notify as NotificationService
+
+    Biz->>Engine: StartApproval(bizType, bizID)
+    Engine->>DB: SELECT template WHERE biz_type AND is_active
+    Engine->>DB: INSERT approval_instance (status=pending, current_node=0)
+    Engine->>Engine: 初始化 NodeStates [{node_index, status:pending, approvers:[]}]
+    Engine->>Notify: 通知第一级审批人
+    Engine-->>Biz: instance_id
+
+    loop 每个审批节点
+        Note over Engine: 审批人操作：通过/驳回/转审/加签
+
+        alt 通过
+            Engine->>Engine: node_state.status = approved
+            Engine->>Engine: current_node_index++
+            Engine->>DB: SELECT next_node FROM template WHERE node_index = current_node_index
+
+            alt 下一节点是条件节点
+                Engine->>CondEngine: Evaluate(expression, biz_context)
+                CondEngine->>CondEngine: go-expr 运行时求值
+                CondEngine-->>Engine: true/false
+                alt 条件为 true
+                    Engine->>Engine: 进入条件节点的 true_branch
+                else 条件为 false
+                    Engine->>Engine: 进入条件节点的 false_branch 或跳过
+                end
+            else 下一节点是审批节点
+                Engine->>Notify: 通知下一级审批人
+            else 所有节点完成
+                Engine->>DB: UPDATE instance status=approved
+                Engine->>Notify: 通知申请人：审批通过
+                Engine-->>Biz: 回调：审批通过
+            end
+
+        else 驳回
+            Engine->>DB: UPDATE instance status=rejected
+            Engine->>Notify: 通知申请人：审批驳回
+            Engine-->>Biz: 回调：审批驳回
+
+        else 转审
+            Engine->>Engine: 当前审批人指定替代审批人
+            Engine->>Notify: 通知替代审批人
+
+        else 加签
+            Engine->>Engine: 当前审批人添加额外审批人
+            Engine->>Notify: 通知加签审批人
+
+        else 超时升级
+            Engine->>Engine: 定时检查 timeout_hours
+            Engine->>Notify: 通知升级审批人
+        end
+    end

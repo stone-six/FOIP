@@ -1,0 +1,132 @@
+sequenceDiagram
+    actor Sales as 销售人员
+    actor PM as 项目经理
+    actor Finance as 财务人员
+    participant SalesPage as 销售管理页面
+    participant QuotationSvc as QuotationService
+    participant ContractSvc as ContractService
+    participant ApprovalEngine as ApprovalEngine
+    participant ProjectSvc as ProjectService
+    participant TimesheetSvc as TimesheetService
+    participant CostEngine as CostEngine
+    participant RevenueSvc as RevenueService
+    participant VoucherSvc as VoucherService
+    participant ERPAdapter as ERP适配层
+    participant DB as PostgreSQL
+
+    %% 阶段一：商机到报价
+    Sales->>SalesPage: 创建商机，填写客户/预计金额/阶段
+    SalesPage->>DB: INSERT opportunity
+    DB-->>SalesPage: opportunity_id
+
+    Sales->>SalesPage: 基于商机创建报价单
+    SalesPage->>QuotationSvc: CreateQuotation(opportunity_id, items)
+    QuotationSvc->>DB: SELECT rate FROM rates WHERE employee...
+    QuotationSvc->>QuotationSvc: 计算成本预估 = Σ(quantity × unit_cost)
+    QuotationSvc->>QuotationSvc: 计算毛利 = total_amount - cost_estimate
+    QuotationSvc->>QuotationSvc: 计算毛利率 = gross_margin / total_amount
+    QuotationSvc->>DB: INSERT quotation + quotation_items
+    DB-->>QuotationSvc: quotation_id
+    QuotationSvc-->>SalesPage: 报价单（含毛利测算）
+
+    %% 阶段二：报价审批
+    Sales->>SalesPage: 提交报价审批
+    SalesPage->>ApprovalEngine: StartApproval(biz_type=quotation, biz_id)
+    ApprovalEngine->>DB: SELECT approval_template WHERE biz_type='quotation'
+    ApprovalEngine->>DB: INSERT approval_instance
+    ApprovalEngine-->>SalesPage: 审批已启动
+
+    Note over ApprovalEngine: 审批流程：销售经理 → 财务总监 → (CEO if amount>1000000)
+
+    ApprovalEngine->>ApprovalEngine: 逐级审批流转 + 条件分支求值
+    ApprovalEngine->>DB: UPDATE approval_instance status=approved
+    ApprovalEngine-->>QuotationSvc: 审批通过回调
+
+    %% 阶段三：报价转合同
+    QuotationSvc->>ContractSvc: CreateContractFromQuotation(quotation_id)
+    ContractSvc->>DB: SELECT quotation + items
+    ContractSvc->>DB: INSERT contract (携带报价信息)
+    ContractSvc->>DB: UPDATE quotation status=converted
+    ContractSvc-->>SalesPage: 合同已创建
+
+    %% 阶段四：合同审批
+    Sales->>SalesPage: 提交合同审批
+    SalesPage->>ApprovalEngine: StartApproval(biz_type=contract, biz_id)
+    Note over ApprovalEngine: 合同审批流程（可含法务/财务会签 + 条件分支）
+    ApprovalEngine-->>SalesPage: 合同审批通过
+
+    %% 阶段五：立项
+    Sales->>PM: 通知合同已签约
+    PM->>SalesPage: 发起立项申请
+    SalesPage->>ProjectSvc: CreateProject(contract_id, biz_type)
+    ProjectSvc->>DB: SELECT contract WHERE id=contract_id
+    ProjectSvc->>DB: SELECT business_type WHERE code=biz_type
+    ProjectSvc->>ProjectSvc: 加载业务类型对应的 WBS 模板
+    ProjectSvc->>DB: INSERT project + 预置 WBS 节点
+    ProjectSvc->>DB: INSERT approval_instance (立项审批)
+    ProjectSvc-->>SalesPage: 项目已创建，待审批
+
+    ApprovalEngine->>DB: 立项审批通过
+    ApprovalEngine-->>ProjectSvc: 审批通过回调
+    ProjectSvc->>DB: UPDATE project status=active
+
+    %% 阶段六：任务执行与工时填报
+    PM->>SalesPage: 细化 WBS，分配任务
+    Note over PM: 任务分配至具体执行人
+
+    loop 每日工时填报
+        Sales->>SalesPage: 填报工时（任务、日期、小时数）
+        SalesPage->>TimesheetSvc: CreateTimesheet(task_id, hours, date)
+        TimesheetSvc->>DB: INSERT timesheet
+        TimesheetSvc-->>SalesPage: 工时已保存
+
+        Sales->>SalesPage: 提交工时审批
+        SalesPage->>ApprovalEngine: StartApproval(biz_type=timesheet, biz_id)
+        ApprovalEngine->>DB: PM 审批工时
+        ApprovalEngine-->>TimesheetSvc: 工时审批通过回调
+
+        TimesheetSvc->>CostEngine: AggregateCost(timesheet_id)
+        CostEngine->>DB: SELECT rate FROM rates WHERE employee_id, date
+        CostEngine->>CostEngine: cost = hours × rate
+        CostEngine->>DB: INSERT cost_record (type=labor, amount=cost)
+        CostEngine-->>TimesheetSvc: 成本已归集
+    end
+
+    %% 阶段七：费用报销
+    Sales->>SalesPage: 提交差旅报销
+    SalesPage->>ApprovalEngine: StartApproval(biz_type=expense, biz_id)
+    ApprovalEngine->>DB: 报销审批通过
+    ApprovalEngine-->>CostEngine: 审批通过回调
+    CostEngine->>DB: INSERT cost_record (type=expense, amount)
+
+    %% 阶段八：收入确认
+    Note over PM: 里程碑验收完成
+    PM->>SalesPage: 确认里程碑
+    SalesPage->>RevenueSvc: RecognizeRevenue(contract_id, milestone_id)
+    RevenueSvc->>DB: SELECT revenue_rule FROM business_type
+    RevenueSvc->>RevenueSvc: 按规则计算本次确认金额
+    RevenueSvc->>DB: INSERT revenue_record
+    RevenueSvc-->>SalesPage: 收入已确认
+
+    %% 阶段九：关账与凭证生成
+    Finance->>SalesPage: 月底关账
+    SalesPage->>VoucherSvc: GenerateVouchers(period, org_id)
+    VoucherSvc->>DB: SELECT cost_records WHERE period
+    VoucherSvc->>DB: SELECT revenue_records WHERE period
+    VoucherSvc->>VoucherSvc: 按科目映射表生成借贷分录
+    VoucherSvc->>DB: INSERT voucher + voucher_items
+    VoucherSvc-->>SalesPage: 凭证已生成
+
+    Finance->>SalesPage: 推送凭证至 ERP
+    SalesPage->>VoucherSvc: PushVoucher(voucher_id, erp_type)
+    VoucherSvc->>ERPAdapter: GetAdapter(erp_type)
+    ERPAdapter->>ERPAdapter: 转换为 ERP 适配格式
+    ERPAdapter-->>VoucherSvc: 推送结果
+    VoucherSvc->>DB: UPDATE voucher is_pushed=true
+    VoucherSvc-->>SalesPage: 已推送至 ERP
+
+    %% 阶段十：回款
+    Finance->>SalesPage: 录入回款
+    SalesPage->>DB: INSERT payment
+    SalesPage->>DB: UPDATE contract (更新已回款金额)
+    SalesPage-->>Finance: 回款已录入，应收已核销
