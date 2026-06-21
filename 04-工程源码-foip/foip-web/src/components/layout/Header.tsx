@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Space, Avatar, Dropdown, Badge } from 'antd';
 import type { MenuProps } from 'antd';
@@ -8,6 +9,8 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
+import { TOKEN_KEY } from '@/config/constants';
 
 /**
  * Header component: renders the top bar with user avatar, notification icon, and logout button.
@@ -15,6 +18,18 @@ import { useAuthStore } from '@/stores/useAuthStore';
 export default function Header() {
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
+  const { unreadCount, fetchUnreadCount, connectSSE, disconnectSSE } = useNotificationStore();
+
+  // Fetch unread count on mount + SSE listener
+  useEffect(() => {
+    fetchUnreadCount();
+
+    const token = localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
+    if (!token) return;
+
+    const es = connectSSE(token);
+    return () => { disconnectSSE(es); };
+  }, [fetchUnreadCount, connectSSE, disconnectSSE]);
 
   const handleLogout = () => {
     logout();
@@ -30,7 +45,8 @@ export default function Header() {
     {
       key: 'settings',
       icon: <SettingOutlined />,
-      label: '系统设置',
+      label: '通知设置',
+      onClick: () => navigate('/system/notification-settings'),
     },
     {
       type: 'divider',
@@ -47,14 +63,14 @@ export default function Header() {
     if (key === 'logout') {
       handleLogout();
     } else if (key === 'settings') {
-      navigate('/system/business-types');
+      navigate('/system/notification-settings');
     }
   };
 
   return (
     <Space size={24} style={{ paddingRight: 16 }}>
       {/* Notification bell */}
-      <Badge count={0} size="small">
+      <Badge count={unreadCount} size="small" overflowCount={99}>
         <BellOutlined
           style={{ fontSize: 18, cursor: 'pointer' }}
           onClick={() => navigate('/system/notifications')}

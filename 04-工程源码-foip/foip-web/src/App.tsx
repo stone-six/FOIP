@@ -8,30 +8,42 @@ import ErrorBoundary from '@/components/common/ErrorBoundary';
 // Lazy-loaded page components
 const LoginPage = lazy(() => import('@/pages/login/LoginPage'));
 
-// Placeholder pages for modules — will be replaced in subsequent tasks
+// Lazy-loaded page components
 const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage'));
 
-// Sales module placeholders
+// Sales module
 const SalesCustomers = lazy(() => import('@/pages/sales/customer/CustomerList'));
 const SalesOpportunities = lazy(() => import('@/pages/sales/opportunity/OpportunityList'));
 const SalesQuotations = lazy(() => import('@/pages/sales/quotation/QuotationList'));
 const SalesContracts = lazy(() => import('@/pages/sales/contract/ContractList'));
+const SalesTenders = lazy(() => import('@/pages/sales/tender/TenderList'));
 
-// Project module placeholders
+// Project module
 const ProjectInitiations = lazy(() => import('@/pages/project/initiation/InitiationList'));
+const ProjectInitiationDetail = lazy(() => import('@/pages/project/initiation/ProjectDetail'));
+const ProjectWBS = lazy(() => import('@/pages/project/wbs/WBSTree'));
 const ProjectTimesheets = lazy(() => import('@/pages/project/timesheet/TimesheetEntry'));
+const ProjectAcceptances = lazy(() => import('@/pages/project/acceptance/AcceptanceList'));
+const ProjectAcceptanceKanban = lazy(() => import('@/pages/project/acceptance/AcceptanceKanban'));
 
-// Finance module placeholders
+// Finance module
 const FinanceExpenses = lazy(() => import('@/pages/finance/expense/ExpenseList'));
 const FinanceRevenues = lazy(() => import('@/pages/finance/revenue/RevenueList'));
 const FinanceVouchers = lazy(() => import('@/pages/finance/voucher/VoucherList'));
 const FinancePayments = lazy(() => import('@/pages/finance/payment/PaymentList'));
+const FinancePaymentKanban = lazy(() => import('@/pages/finance/payment/PaymentKanban'));
 
-// HR module placeholders
+// Finance-AR (OTC) module
+const ArPaymentPlans = lazy(() => import('@/pages/finance/ar/PaymentPlanList'));
+const ArPaymentRecords = lazy(() => import('@/pages/finance/ar/PaymentRecordList'));
+const ArPaymentMatches = lazy(() => import('@/pages/finance/ar/PaymentMatchWorkbench'));
+const ArAgingAnalysis = lazy(() => import('@/pages/finance/ar/AgingAnalysis'));
+
+// HR module
 const HrEmployees = lazy(() => import('@/pages/hr/employee/EmployeeList'));
 const HrOrganization = lazy(() => import('@/pages/hr/organization/OrgTree'));
 
-// OA module placeholders
+// OA module
 const OaAnnouncements = lazy(() => import('@/pages/oa/announcement/AnnouncementList'));
 const OaAttendance = lazy(() => import('@/pages/oa/attendance/AttendanceRecord'));
 const OaMeetingRooms = lazy(() => import('@/pages/oa/meetingRoom/MeetingRoomList'));
@@ -43,7 +55,7 @@ const OaReceptions = lazy(() => import('@/pages/oa/reception/ReceptionList'));
 // Analysis module
 const BusinessDashboard = lazy(() => import('@/pages/analysis/dashboard/BusinessDashboard'));
 
-// System module placeholders
+// System module
 const SystemRoles = lazy(() => import('@/pages/system/role/RoleConfig'));
 const SystemApprovals = lazy(() => import('@/pages/system/approval/ApprovalTemplateList'));
 const SystemCodeRules = lazy(() => import('@/pages/system/codeRule/CodeRuleConfig'));
@@ -51,6 +63,7 @@ const SystemBusinessTypes = lazy(() => import('@/pages/system/config/BusinessTyp
 const SystemLicense = lazy(() => import('@/pages/system/config/LicenseInfo'));
 const SystemErpConfig = lazy(() => import('@/pages/system/erp/ErpAdapterConfig'));
 const SystemNotifications = lazy(() => import('@/pages/system/notification/NotificationCenter'));
+const SystemNotificationSettings = lazy(() => import('@/pages/system/notification/NotificationSettings'));
 
 /** Loading fallback component for lazy-loaded routes */
 function PageLoading() {
@@ -104,12 +117,18 @@ export default function App() {
             <Route path="opportunities" element={<SalesOpportunities />} />
             <Route path="quotations" element={<SalesQuotations />} />
             <Route path="contracts" element={<SalesContracts />} />
+            <Route path="tenders" element={<SalesTenders />} />
           </Route>
 
           {/* Project management */}
           <Route path="project">
             <Route path="initiations" element={<ProjectInitiations />} />
+            <Route path="initiations/:id" element={<ProjectInitiationDetail />} />
+            <Route path="wbs/:id" element={<ProjectWBS />} />
             <Route path="timesheets" element={<ProjectTimesheets />} />
+            <Route path="timesheets/approvals" element={<ProjectTimesheets />} />
+            <Route path="acceptances" element={<ProjectAcceptances />} />
+            <Route path="acceptances/kanban" element={<ProjectAcceptanceKanban />} />
           </Route>
 
           {/* Finance management */}
@@ -118,6 +137,15 @@ export default function App() {
             <Route path="revenues" element={<FinanceRevenues />} />
             <Route path="vouchers" element={<FinanceVouchers />} />
             <Route path="payments" element={<FinancePayments />} />
+            <Route path="payments/kanban" element={<FinancePaymentKanban />} />
+          </Route>
+
+          {/* Finance-AR (OTC 回款) */}
+          <Route path="finance-ar">
+            <Route path="payment-plans" element={<ArPaymentPlans />} />
+            <Route path="payment-records" element={<ArPaymentRecords />} />
+            <Route path="payment-matches" element={<ArPaymentMatches />} />
+            <Route path="aging-analysis" element={<ArAgingAnalysis />} />
           </Route>
 
           {/* Human resources */}
@@ -151,6 +179,7 @@ export default function App() {
             <Route path="license" element={<SystemLicense />} />
             <Route path="erp-config" element={<SystemErpConfig />} />
             <Route path="notifications" element={<SystemNotifications />} />
+            <Route path="notification-settings" element={<SystemNotificationSettings />} />
           </Route>
         </Route>
 

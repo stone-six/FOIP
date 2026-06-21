@@ -32,7 +32,8 @@ export default function BookingCalendar() {
       ]);
       setBookings(bookingsRes.data.bookings || []);
       setRooms(roomsRes.data.list.map((r) => ({ id: r.id, name: r.name })));
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 获取日历数据失败:', err);
       message.error('获取日历数据失败');
     } finally {
       setLoading(false);

@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { message } from 'antd';
 import { useAuthStore } from '@/stores/useAuthStore';
-import request from '@/services/request';
+import authService from '@/services/auth';
 import type { LoginRequest } from '@/types/api';
 
 /**
@@ -26,10 +26,7 @@ export function useAuth() {
     async (credentials: LoginRequest) => {
       try {
         // After interceptor: result = { code, message, data: { access_token, refresh_token, user } }
-        const result = await request.post<any, any>(
-          '/api/v1/auth/login',
-          credentials,
-        );
+        const result = await authService.login(credentials);
 
         // Defensive: check structure
         if (!result || result.code !== 0 || !result.data || !result.data.access_token) {
@@ -43,9 +40,10 @@ export function useAuth() {
         
         // Use window.location for a hard navigation to guarantee route change
         window.location.href = '/dashboard';
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('[FOIP] Login error:', error);
-        const errMsg = error?.response?.data?.message || error?.message || '登录失败，请重试';
+        const err = error as { response?: { data?: { message?: string } }; message?: string };
+        const errMsg = err?.response?.data?.message || err?.message || '登录失败，请重试';
         message.error(errMsg);
       }
     },
@@ -55,9 +53,10 @@ export function useAuth() {
   /** Logout and redirect to login page */
   const logout = useCallback(async () => {
     try {
-      await request.post('/api/v1/auth/logout');
-    } catch {
-      // Ignore logout API errors
+      await authService.logout();
+    } catch (err) {
+      console.error('[FOIP] 退出登录API调用失败:', err);
+      // Logout API best-effort; proceed with local cleanup regardless
     }
     storeLogout();
     message.success('已退出登录');

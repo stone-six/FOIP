@@ -25,7 +25,7 @@ export default function AssetForm() {
       setLoading(true);
       oaService.getAsset(Number(id)).then((res) => {
         form.setFieldsValue(res.data);
-      }).catch(() => message.error('加载失败')).finally(() => setLoading(false));
+      }).catch((err) => { console.error('[FOIP] 加载资产失败:', err); message.error('加载失败'); }).finally(() => setLoading(false));
     }
   }, [id, isEdit, form]);
 
@@ -47,8 +47,8 @@ export default function AssetForm() {
         message.success('入库成功');
       }
       navigate('/oa/assets');
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 提交资产表单失败:', err);
     } finally {
       setSubmitting(false);
     }
@@ -74,7 +74,7 @@ export default function AssetForm() {
         <Form.Item name="purchase_date" label="采购日期">
           <DatePicker style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="purchase_amount" label="采购金额(分)">
+        <Form.Item name="purchase_amount" label="采购金额(元)">
           <InputNumber min={0} style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item>

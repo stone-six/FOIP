@@ -38,8 +38,8 @@ export default function DispatchForm() {
       });
       message.success('调度申请已提交');
       navigate('/oa/vehicles');
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 调度申请失败:', err);
     } finally {
       setSubmitting(false);
     }

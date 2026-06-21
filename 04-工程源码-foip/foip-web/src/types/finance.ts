@@ -48,6 +48,7 @@ export interface Expense {
   amount: number; // in cents
   currency: string;
   status: ExpenseStatus;
+  erp_resp_id?: string;
   expense_date: string;
   description: string;
   applicant_name?: string;
@@ -100,6 +101,8 @@ export interface Voucher {
   status: VoucherStatus;
   source_type: string;
   source_id: number | null;
+  erp_ref_id?: string;      // ERP-side voucher ID after push
+  erp_adapter?: string;     // Which ERP adapter pushed this voucher
   created_at: string;
   updated_at: string;
   entries?: VoucherEntry[];

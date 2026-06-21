@@ -36,11 +36,14 @@ const projectService = {
   listTasks: (wbsId: number, params?: PageParams & { status?: string }) =>
     request.get<ApiResponse<PageData<Task>>>(`/api/v1/project/wbs/${wbsId}/tasks`, { params }),
 
+  listTasksByProject: (projectId: number, params?: PageParams & { status?: string }) =>
+    request.get<ApiResponse<PageData<Task>>>(`/api/v1/project/projects/${projectId}/tasks`, { params }),
+
   getTask: (id: number) =>
     request.get<ApiResponse<Task>>(`/api/v1/project/tasks/${id}`),
 
-  createTask: (data: Partial<Task>) =>
-    request.post<ApiResponse<Task>>('/api/v1/project/tasks', data),
+  createTask: (wbsId: number, data: Partial<Task>) =>
+    request.post<ApiResponse<Task>>(`/api/v1/project/wbs/${wbsId}/tasks`, data),
 
   updateTask: (id: number, data: Partial<Task>) =>
     request.put<ApiResponse<Task>>(`/api/v1/project/tasks/${id}`, data),

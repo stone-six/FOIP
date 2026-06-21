@@ -33,6 +33,11 @@ const routes: RouteObject[] = [
     path: '/sales/contracts',
     Component: lazy(() => import('@/pages/sales/contract/ContractList')),
   },
+  // Bidding 招投标
+  {
+    path: '/sales/tenders',
+    Component: lazy(() => import('@/pages/sales/tender/TenderList')),
+  },
   // Project management
   {
     path: '/project/initiations',
@@ -40,11 +45,11 @@ const routes: RouteObject[] = [
   },
   {
     path: '/project/initiations/:id',
-    Component: lazy(() => import('@/pages/project/initiation/InitiationList')),
+    Component: lazy(() => import('@/pages/project/initiation/ProjectDetail')),
   },
   {
     path: '/project/wbs/:id',
-    Component: lazy(() => import('@/pages/project/initiation/InitiationList')),
+    Component: lazy(() => import('@/pages/project/wbs/WBSTree')),
   },
   {
     path: '/project/timesheets',
@@ -53,6 +58,15 @@ const routes: RouteObject[] = [
   {
     path: '/project/timesheets/approvals',
     Component: lazy(() => import('@/pages/project/timesheet/TimesheetEntry')),
+  },
+  // Acceptance 验收管理
+  {
+    path: '/project/acceptances',
+    Component: lazy(() => import('@/pages/project/acceptance/AcceptanceList')),
+  },
+  {
+    path: '/project/acceptances/kanban',
+    Component: lazy(() => import('@/pages/project/acceptance/AcceptanceKanban')),
   },
   // Finance management
   {
@@ -70,6 +84,27 @@ const routes: RouteObject[] = [
   {
     path: '/finance/payments',
     Component: lazy(() => import('@/pages/finance/payment/PaymentList')),
+  },
+  {
+    path: '/finance/payments/kanban',
+    Component: lazy(() => import('@/pages/finance/payment/PaymentKanban')),
+  },
+  // OTC 回款管理
+  {
+    path: '/finance-ar/payment-plans',
+    Component: lazy(() => import('@/pages/finance/ar/PaymentPlanList')),
+  },
+  {
+    path: '/finance-ar/payment-records',
+    Component: lazy(() => import('@/pages/finance/ar/PaymentRecordList')),
+  },
+  {
+    path: '/finance-ar/payment-matches',
+    Component: lazy(() => import('@/pages/finance/ar/PaymentMatchWorkbench')),
+  },
+  {
+    path: '/finance-ar/aging-analysis',
+    Component: lazy(() => import('@/pages/finance/ar/AgingAnalysis')),
   },
   // Human resources
   {
@@ -142,6 +177,10 @@ const routes: RouteObject[] = [
   {
     path: '/system/notifications',
     Component: lazy(() => import('@/pages/system/notification/NotificationCenter')),
+  },
+  {
+    path: '/system/notification-settings',
+    Component: lazy(() => import('@/pages/system/notification/NotificationSettings')),
   },
 ];
 

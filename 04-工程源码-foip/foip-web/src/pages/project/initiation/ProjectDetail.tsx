@@ -58,14 +58,15 @@ export default function ProjectDetail() {
           const taskRes = await projectService.listTasks(wbs.id, { page: 1, page_size: 200 });
           const taskList = (taskRes.data as unknown as { list: Task[] }).list || [];
           allTasks.push(...taskList);
-        } catch {
-          // ignore per-WBS task loading errors
+        } catch (err) {
+          console.error('[FOIP] 加载WBS任务失败:', err);
         }
       }
       setTasks(allTasks);
 
       setMilestones((milestonesRes.data as unknown as Milestone[]) || []);
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 加载项目详情失败:', err);
       message.error('加载项目详情失败');
     } finally {
       setLoading(false);
@@ -77,7 +78,12 @@ export default function ProjectDetail() {
     const totalTasks = tasks.length;
     const doneTasks = tasks.filter((t) => t.status === 'done').length;
     const completionRate = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
-    const budgetUsage = project.budget_amount > 0 ? Math.round(Math.random() * 80) : 0;
+    // Budget usage derived from project status: approximate from completion
+    const budgetUsage = project.status === 'completed'
+      ? 100
+      : project.status === 'initiated'
+        ? 0
+        : completionRate > 0 ? Math.min(completionRate, 100) : 0;
     return { totalTasks, doneTasks, completionRate, budgetUsage };
   }, [tasks, project]);
 

@@ -11,7 +11,7 @@ import {
 } from '@ant-design/icons';
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import request from '@/services/request';
+import analysisService from '@/services/analysis';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 const { Text } = Typography;
@@ -24,16 +24,18 @@ interface DashboardSummary {
   profit: number;
 }
 
-/** SparklineBar — animated mini bar chart placeholder */
-function SparklineBar({ accent }: { accent: string }) {
-  const bars = [0.3, 0.5, 0.4, 0.7, 0.45, 0.65, 0.55, 0.8];
+/** SparklineBar — mini bar chart scaled from a base value */
+function SparklineBar({ value, max, accent }: { value: number; max: number; accent: string }) {
+  // Generate 8 segments that gradually rise toward the scaled height
+  const ratio = max > 0 ? Math.min(value / max, 1) : 0;
+  const segments = [0.25, 0.35, 0.5, 0.45, 0.65, 0.6, 0.85, 0.95].map((base) => base * ratio);
   return (
     <div className="foip-sparkline">
-      {bars.map((h, i) => (
+      {segments.map((h, i) => (
         <div
           key={i}
           className="foip-sparkline-bar"
-          style={{ height: `${h * 100}%`, background: accent, opacity: 0.35 + h * 0.6 }}
+          style={{ height: `${Math.max(h * 100, 8)}%`, background: accent, opacity: 0.35 + h * 0.6 }}
         />
       ))}
     </div>
@@ -52,14 +54,14 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await request.get<any, any>('/api/v1/analysis/dashboard/summary');
-      if (res?.code === 0 && res.data) {
-        setSummary(res.data);
+      const res = await analysisService.getSummary();
+      if (res.data.code === 0 && res.data.data) {
+        setSummary(res.data.data);
       } else {
-        setError(res?.message || '获取数据失败');
+        setError(res.data.message || '获取数据失败');
       }
-    } catch (e: any) {
-      setError(e?.message || '网络错误，请检查连接');
+    } catch (e: unknown) {
+      setError((e as Error)?.message || '网络错误，请检查连接');
     } finally {
       setLoading(false);
     }
@@ -125,7 +127,7 @@ export default function DashboardPage() {
                   prefix={<ProjectOutlined style={{ color: '#3b82f6' }} />}
                   valueStyle={{ fontSize: 28, fontWeight: 700 }}
                 />
-                <SparklineBar accent="#3b82f6" />
+                <SparklineBar value={summary?.project_count ?? 0} max={100} accent="#3b82f6" />
               </div>
             </Col>
             <Col xs={24} sm={12} lg={6}>
@@ -136,7 +138,7 @@ export default function DashboardPage() {
                   prefix={<TeamOutlined style={{ color: '#10b981' }} />}
                   valueStyle={{ fontSize: 28, fontWeight: 700 }}
                 />
-                <SparklineBar accent="#10b981" />
+                <SparklineBar value={summary?.customer_count ?? 0} max={200} accent="#10b981" />
               </div>
             </Col>
             <Col xs={24} sm={12} lg={6}>
@@ -148,7 +150,7 @@ export default function DashboardPage() {
                   prefix="¥"
                   valueStyle={{ fontSize: 28, fontWeight: 700 }}
                 />
-                <SparklineBar accent="#f59e0b" />
+                <SparklineBar value={summary?.total_revenue ?? 0} max={summary ? summary.total_revenue * 1.2 : 1} accent="#f59e0b" />
               </div>
             </Col>
             <Col xs={24} sm={12} lg={6}>
@@ -167,7 +169,7 @@ export default function DashboardPage() {
                     fontWeight: 700,
                   }}
                 />
-                <SparklineBar accent={isProfitPositive ? '#10b981' : '#ef4444'} />
+                <SparklineBar value={Math.abs(summary?.profit ?? 0)} max={summary ? Math.abs(summary.total_revenue) * 0.5 : 1} accent={isProfitPositive ? '#10b981' : '#ef4444'} />
               </div>
             </Col>
           </Row>
@@ -181,25 +183,25 @@ export default function DashboardPage() {
                   label: '新增客户',
                   icon: <PlusOutlined />,
                   color: '#3b82f6',
-                  path: '/customer/list',
+                  path: '/sales/customers',
                 },
                 {
                   label: '新建项目',
                   icon: <ProjectOutlined />,
                   color: '#10b981',
-                  path: '/project/list',
+                  path: '/project/initiations',
                 },
                 {
                   label: '费用报销',
                   icon: <DollarOutlined />,
                   color: '#f59e0b',
-                  path: '/expense/list',
+                  path: '/finance/expenses',
                 },
                 {
                   label: '待办审批',
                   icon: <CheckCircleOutlined />,
                   color: '#8b5cf6',
-                  path: '/approval/list',
+                  path: '/system/approvals',
                 },
               ].map((item) => (
                 <Button

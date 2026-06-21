@@ -25,8 +25,8 @@ export default function BusinessTripForm() {
       });
       message.success('出差申请已提交');
       navigate('/oa/attendance');
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 出差申请失败:', err);
     } finally {
       setSubmitting(false);
     }

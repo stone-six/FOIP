@@ -173,10 +173,10 @@ function QuotationDetailDrawer({ id, open, onClose }: { id: number; open: boolea
         columns={[
           { title: '名称', dataIndex: 'name', key: 'name' },
           { title: '类型', dataIndex: 'item_type', key: 'item_type' },
-          { title: '单价', dataIndex: 'unit_price', key: 'unit_price', render: (v: number) => `¥${(v / 100).toFixed(2)}` },
+          { title: '单价', dataIndex: 'unit_price', key: 'unit_price', render: (v: number) => `¥${(v || 0).toFixed(2)}` },
           { title: '数量', dataIndex: 'quantity', key: 'quantity' },
-          { title: '成本价', dataIndex: 'cost_price', key: 'cost_price', render: (v: number) => `¥${(v / 100).toFixed(2)}` },
-          { title: '总价', dataIndex: 'total_price', key: 'total_price', render: (v: number) => `¥${(v / 100).toFixed(2)}` },
+          { title: '成本价', dataIndex: 'cost_price', key: 'cost_price', render: (v: number) => `¥${(v || 0).toFixed(2)}` },
+          { title: '总价', dataIndex: 'total_price', key: 'total_price', render: (v: number) => `¥${(v || 0).toFixed(2)}` },
         ]}
         summary={() => (
           <Table.Summary.Row>
@@ -252,9 +252,9 @@ function QuotationEditDrawer({ id, open, onClose, onSuccess }: { id: number | nu
         添加行
       </Button>
       <div style={{ marginTop: 16, padding: 12, background: '#f5f5f5', borderRadius: 8 }}>
-        <div>总金额: ¥{(totalAmount / 100).toFixed(2)}</div>
-        <div>总成本: ¥{(costAmount / 100).toFixed(2)}</div>
-        <div style={{ color: margin >= 0 ? 'green' : 'red' }}>毛利: ¥{(margin / 100).toFixed(2)}</div>
+        <div>总金额: ¥{totalAmount.toFixed(2)}</div>
+        <div>总成本: ¥{costAmount.toFixed(2)}</div>
+        <div style={{ color: margin >= 0 ? 'green' : 'red' }}>毛利: ¥{margin.toFixed(2)}</div>
       </div>
     </Drawer>
   );

@@ -81,7 +81,7 @@ export default function ContractList() {
           {(record.status === 'submitted' || record.status === 'draft') && (
             <Popconfirm title="确认签约？" description="签约将自动创建项目"
               onConfirm={async () => {
-                await (contractService as any).sign(record.id, { biz_type: '', manager_id: 1 });
+                await contractService.sign(record.id, { biz_type: 'project', manager_id: 1 });
                 message.success('签约成功，项目已创建');
                 actionRef.current?.reload();
               }}>
@@ -191,7 +191,7 @@ function ContractEditDrawer({ id, open, onClose, onSuccess }: { id: number | nul
           <input type="number" style={{ width: '100%', padding: '4px 8px', marginTop: 4 }} value={customerId || ''}
             onChange={(e) => setCustomerId(Number(e.target.value))} />
         </div>
-        <div><label>合同金额 (分)</label>
+        <div><label>合同金额 (元)</label>
           <InputNumber style={{ width: '100%', marginTop: 4 }} value={totalAmount} onChange={(v) => setTotalAmount(v || 0)} />
         </div>
       </div>

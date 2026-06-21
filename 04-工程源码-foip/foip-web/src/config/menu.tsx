@@ -14,6 +14,10 @@ import {
   InsuranceOutlined,
   CoffeeOutlined,
   NotificationOutlined,
+  FormOutlined,
+  CheckCircleOutlined,
+  AccountBookOutlined,
+  AuditOutlined,
 } from '@ant-design/icons';
 import type { MenuDataItem } from '@ant-design/pro-components';
 
@@ -53,6 +57,12 @@ const menuData: MenuDataItem[] = [
         name: '合同管理',
         access: 'contract:list',
       },
+      {
+        path: '/sales/tenders',
+        name: '招投标管理',
+        icon: <FormOutlined />,
+        access: 'tender:list',
+      },
     ],
   },
   {
@@ -66,9 +76,27 @@ const menuData: MenuDataItem[] = [
         access: 'project:list',
       },
       {
+        path: '/project/acceptances',
+        name: '验收管理',
+        icon: <CheckCircleOutlined />,
+        access: 'acceptance:list',
+      },
+      {
+        path: '/project/acceptances/kanban',
+        name: '验收看板',
+        icon: <ProjectOutlined />,
+        access: 'acceptance:list',
+      },
+      {
         path: '/project/timesheets',
         name: '工时填报',
         access: 'timesheet:create',
+      },
+      {
+        path: '/project/timesheets/approvals',
+        name: '工时审批',
+        icon: <AuditOutlined />,
+        access: 'timesheet:approve',
       },
     ],
   },
@@ -96,6 +124,39 @@ const menuData: MenuDataItem[] = [
         path: '/finance/payments',
         name: '回款管理',
         access: 'payment:list',
+      },
+      {
+        path: '/finance/payments/kanban',
+        name: '付款看板',
+        icon: <DollarOutlined />,
+        access: 'payment:list',
+      },
+    ],
+  },
+  {
+    name: 'AR 回款',
+    icon: <AccountBookOutlined />,
+    access: 'finance-ar:list',
+    children: [
+      {
+        path: '/finance-ar/payment-plans',
+        name: '回款计划',
+        access: 'finance-ar:list',
+      },
+      {
+        path: '/finance-ar/payment-records',
+        name: '回款记录',
+        access: 'finance-ar:list',
+      },
+      {
+        path: '/finance-ar/payment-matches',
+        name: '核销工作台',
+        access: 'finance-ar:list',
+      },
+      {
+        path: '/finance-ar/aging-analysis',
+        name: '账龄分析',
+        access: 'finance-ar:list',
       },
     ],
   },
@@ -210,6 +271,11 @@ const menuData: MenuDataItem[] = [
         path: '/system/notifications',
         name: '消息中心',
         icon: <CustomerServiceOutlined />,
+      },
+      {
+        path: '/system/notification-settings',
+        name: '通知偏好',
+        icon: <NotificationOutlined />,
       },
     ],
   },

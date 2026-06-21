@@ -133,7 +133,7 @@ export default function OpportunityList() {
     opportunityService.listStages().then((res) => {
       const data = res.data as unknown as OpportunityStage[];
       if (data) setStages(data);
-    }).catch(() => { /* ignore */ });
+    }).catch((err) => { console.error('[FOIP] 加载阶段失败:', err); });
   }, []);
 
   /** Load public pool count */
@@ -141,7 +141,7 @@ export default function OpportunityList() {
     opportunityService.publicCount().then((res) => {
       const data = res.data as unknown as { count: number };
       if (data) setPublicCount(data.count);
-    }).catch(() => { /* ignore */ });
+    }).catch((err) => { console.error('[FOIP] 加载公海池数量失败:', err); });
   }, []);
 
   useEffect(() => {
@@ -296,7 +296,8 @@ export default function OpportunityList() {
       message.success('领取成功');
       actionRef.current?.reload();
       loadPublicCount();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 领取商机失败:', err);
       message.error('领取失败');
     }
   };
@@ -307,7 +308,8 @@ export default function OpportunityList() {
       message.success('已退回公海');
       actionRef.current?.reload();
       loadPublicCount();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 退回公海失败:', err);
       message.error('操作失败');
     }
   };
@@ -326,7 +328,8 @@ export default function OpportunityList() {
       setCreateOpen(false);
       createForm.resetFields();
       actionRef.current?.reload();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 创建商机失败:', err);
       message.error('创建失败');
     } finally {
       setCreateLoading(false);
@@ -342,7 +345,8 @@ export default function OpportunityList() {
       setStageModalOpen(false);
       setStageOpportunity(null);
       actionRef.current?.reload();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 更新阶段失败:', err);
       message.error('操作失败');
     } finally {
       setStageChanging(false);
@@ -363,7 +367,8 @@ export default function OpportunityList() {
       message.success('跟进记录已添加');
       followForm.resetFields();
       loadFollows(followOpportunity.id);
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 添加跟进记录失败:', err);
       message.error('添加失败');
     } finally {
       setFollowSubmitting(false);
@@ -376,7 +381,8 @@ export default function OpportunityList() {
       const res = await opportunityService.listFollows(id);
       const data = res.data as unknown as OpportunityFollow[];
       setFollows(data || []);
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 加载跟进记录失败:', err);
       setFollows([]);
     } finally {
       setFollowLoading(false);
@@ -401,7 +407,8 @@ export default function OpportunityList() {
       const res = await opportunityService.getById(record.id);
       const data = res.data as unknown as Opportunity;
       setDetailOpportunity(data);
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 加载商机详情失败:', err);
       message.error('加载详情失败');
     }
   };

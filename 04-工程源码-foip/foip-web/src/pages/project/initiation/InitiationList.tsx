@@ -40,7 +40,8 @@ export default function InitiationList() {
       message.success('状态变更成功');
       setStatusModal({ open: false, record: null });
       actionRef.current?.reload();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 状态变更失败:', err);
       message.error('状态变更失败');
     } finally {
       setStatusLoading(false);
@@ -119,7 +120,28 @@ export default function InitiationList() {
       key: 'progress',
       width: 160,
       search: false,
-      render: () => <Progress percent={Math.floor(Math.random() * 100)} size="small" />,
+      render: (_, record) => {
+        const progressMap: Record<string, number> = {
+          initiated: 5,
+          in_progress: 50,
+          completed: 100,
+          suspended: 30,
+          cancelled: 0,
+        };
+        const percent = progressMap[record.status] ?? 0;
+        const statusColors: Record<string, string> = {
+          completed: '#52c41a',
+          cancelled: '#ff4d4f',
+        };
+        return (
+          <Progress
+            percent={percent}
+            size="small"
+            strokeColor={statusColors[record.status]}
+            format={() => `${percent}%`}
+          />
+        );
+      },
     },
     {
       title: 'PM',

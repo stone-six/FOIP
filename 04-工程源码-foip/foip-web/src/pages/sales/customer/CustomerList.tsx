@@ -275,7 +275,8 @@ function CustomerFormDrawer({
         message.success('创建成功');
       }
       onSuccess();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 保存客户失败:', err);
       message.error('操作失败');
     } finally {
       setLoading(false);
@@ -397,7 +398,8 @@ function ContactDrawer({
     try {
       const res = await customerService.listContacts(customerId, { page: 1, page_size: 100 });
       setContacts((res.data as unknown as { list: Contact[] }).list || []);
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 加载联系人失败:', err);
       message.error('加载联系人失败');
     } finally {
       setLoading(false);
@@ -427,7 +429,8 @@ function ContactDrawer({
       setContactPhone('');
       setContactEmail('');
       loadContacts();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 添加联系人失败:', err);
       message.error('添加失败');
     }
   };

@@ -13,13 +13,6 @@ interface AppState {
   theme: 'light' | 'dark';
   /** Set theme mode */
   setTheme: (theme: 'light' | 'dark') => void;
-
-  /** Notification count (unread) */
-  unreadNotifications: number;
-  /** Set unread notification count */
-  setUnreadNotifications: (count: number) => void;
-  /** Increment unread notification count */
-  incrementNotifications: () => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -29,9 +22,4 @@ export const useAppStore = create<AppState>((set) => ({
 
   theme: 'light',
   setTheme: (theme: 'light' | 'dark') => set({ theme }),
-
-  unreadNotifications: 0,
-  setUnreadNotifications: (count: number) => set({ unreadNotifications: count }),
-  incrementNotifications: () =>
-    set((state) => ({ unreadNotifications: state.unreadNotifications + 1 })),
 }));

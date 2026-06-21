@@ -86,7 +86,8 @@ export default function SealBorrowPage() {
           await oaService.rejectSealBorrow(id, comment);
           message.success('已驳回');
           actionRef.current?.reload();
-        } catch {
+        } catch (err) {
+          console.error('[FOIP] 驳回失败:', err);
           message.error('操作失败');
         }
       },

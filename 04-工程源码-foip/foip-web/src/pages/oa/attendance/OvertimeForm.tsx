@@ -26,8 +26,8 @@ export default function OvertimeForm() {
       });
       message.success('加班申请已提交');
       navigate('/oa/attendance');
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 加班申请失败:', err);
     } finally {
       setSubmitting(false);
     }

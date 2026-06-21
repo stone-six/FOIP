@@ -15,8 +15,8 @@ export default function VehicleForm() {
       await oaService.createVehicle(values);
       message.success('车辆登记成功');
       navigate('/oa/vehicles');
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 车辆登记失败:', err);
     } finally {
       setSubmitting(false);
     }

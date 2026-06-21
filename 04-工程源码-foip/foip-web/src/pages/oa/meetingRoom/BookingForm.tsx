@@ -13,7 +13,7 @@ export default function BookingForm() {
   useEffect(() => {
     oaService.listMeetingRooms({ page: 1, page_size: 100 }).then((res) => {
       setRooms(res.data.list.filter((r) => r.status === 'available').map((r) => ({ label: `${r.name} (${r.capacity}人)`, value: r.id })));
-    }).catch(() => message.error('加载会议室失败'));
+    }).catch((err) => { console.error('[FOIP] 加载会议室失败:', err); message.error('加载会议室失败'); });
   }, []);
 
   const handleSubmit = async () => {

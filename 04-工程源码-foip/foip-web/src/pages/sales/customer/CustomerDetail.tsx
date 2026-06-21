@@ -39,7 +39,8 @@ export default function CustomerDetail({ open, customerId, onClose }: Props) {
       setContacts((contactRes.data as unknown as { list: Contact[] }).list || []);
       setOpportunities((oppRes.data as unknown as { list: Opportunity[] }).list || []);
       setContracts((ctrRes.data as unknown as { list: Contract[] }).list || []);
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 加载客户详情失败:', err);
       message.error('加载客户详情失败');
     } finally {
       setLoading(false);
@@ -126,7 +127,7 @@ export default function CustomerDetail({ open, customerId, onClose }: Props) {
               title: '金额',
               dataIndex: 'amount',
               key: 'amount',
-              render: (v: number) => `¥${(v / 100).toFixed(2)}`,
+              render: (v: number) => `¥${(v || 0).toFixed(2)}`,
             },
             { title: '赢率', dataIndex: 'win_rate', key: 'win_rate', render: (v: number) => `${v}%` },
           ]}
@@ -149,7 +150,7 @@ export default function CustomerDetail({ open, customerId, onClose }: Props) {
               title: '金额',
               dataIndex: 'total_amount',
               key: 'total_amount',
-              render: (v: number) => `¥${(v / 100).toFixed(2)}`,
+              render: (v: number) => `¥${(v || 0).toFixed(2)}`,
             },
             {
               title: '状态',

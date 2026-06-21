@@ -3,6 +3,7 @@ import { ProTable } from '@ant-design/pro-components';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
 import { Button, Tag, Space, Modal, Form, Input, Select, Popconfirm, message, Tooltip } from 'antd';
 import { PlusOutlined, PushpinOutlined, EyeOutlined } from '@ant-design/icons';
+import DOMPurify from 'dompurify';
 import oaService from '@/services/oa';
 import type { Announcement } from '@/types/oa';
 
@@ -109,9 +110,13 @@ export default function AnnouncementList() {
   ];
 
   const handleView = (record: Announcement) => {
+    const sanitizedContent = DOMPurify.sanitize(record.content, {
+      ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'a', 'p', 'br', 'ul', 'ol', 'li', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'code', 'pre', 'span', 'div'],
+      ALLOWED_ATTR: ['href', 'title', 'target', 'class'],
+    });
     Modal.info({
       title: record.title,
-      content: <div dangerouslySetInnerHTML={{ __html: record.content }} />,
+      content: <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} />,
       width: 700,
       onOk: () => {
         oaService.getAnnouncement(record.id);
@@ -135,7 +140,8 @@ export default function AnnouncementList() {
       await oaService.toggleTop(record.id);
       message.success(record.is_top ? '已取消置顶' : '已置顶');
       actionRef.current?.reload();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 置顶操作失败:', err);
       message.error('操作失败');
     }
   };
@@ -145,7 +151,8 @@ export default function AnnouncementList() {
       await oaService.revokeAnnouncement(id);
       message.success('已撤回');
       actionRef.current?.reload();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 撤回公告失败:', err);
       message.error('撤回失败');
     }
   };
@@ -154,7 +161,8 @@ export default function AnnouncementList() {
     try {
       const res = await oaService.getAnnouncementReaders(id);
       setReadersModal({ open: true, data: res.data });
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 获取阅读数据失败:', err);
       message.error('获取阅读数据失败');
     }
   };
@@ -177,8 +185,13 @@ export default function AnnouncementList() {
       }
       setModalOpen(false);
       actionRef.current?.reload();
-    } catch {
-      // validation error
+    } catch (err: unknown) {
+      // ProForm handles field-level validation display; API errors are surfaced here
+      if (err && typeof err === 'object' && 'errorFields' in (err as Record<string, unknown>)) {
+        return; // form validation error, already displayed by Ant Design
+      }
+      console.error('[FOIP] 提交公告失败:', err);
+      message.error('提交失败');
     }
   };
 

@@ -101,7 +101,8 @@ export default function AssetList() {
       await oaService.updateAssetStatus(id, 'scrapped');
       message.success('已报废');
       actionRef.current?.reload();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 报废资产失败:', err);
       message.error('操作失败');
     }
   };
@@ -129,8 +130,8 @@ export default function AssetList() {
       }
       setDrawerOpen(false);
       actionRef.current?.reload();
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 提交资产表单失败:', err);
     }
   };
 
@@ -144,8 +145,8 @@ export default function AssetList() {
       message.success('领用成功');
       setBorrowModal({ open: false, assetId: 0 });
       actionRef.current?.reload();
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 领用资产失败:', err);
     }
   };
 
@@ -194,7 +195,7 @@ export default function AssetList() {
           <Form.Item name="location" label="位置">
             <Input />
           </Form.Item>
-          <Form.Item name="purchase_amount" label="采购金额(分)">
+          <Form.Item name="purchase_amount" label="采购金额(元)">
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
         </Form>

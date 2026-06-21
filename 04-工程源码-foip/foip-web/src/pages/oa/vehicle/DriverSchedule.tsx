@@ -33,7 +33,7 @@ export default function DriverSchedule() {
       end_date: dateRange[1].format('YYYY-MM-DD'),
     }).then((res) => {
       setSchedules(res.data as unknown as ScheduleRecord[]);
-    }).catch(() => message.error('加载排班失败')).finally(() => setLoading(false));
+    }).catch((err) => { console.error('[FOIP] 加载排班失败:', err); message.error('加载排班失败'); }).finally(() => setLoading(false));
   }, [selectedDriver, dateRange]);
 
   const columns = [

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { TOKEN_KEY, REFRESH_TOKEN_KEY } from '@/config/constants';
+import { TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY } from '@/config/constants';
 import type { UserInfo } from '@/types/api';
 
 /** Login response data shape from backend */
@@ -38,7 +38,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     localStorage.setItem(REFRESH_TOKEN_KEY, data.refresh_token);
     // Also cache user info for fast restore
     if (data.user) {
-      localStorage.setItem('foip_user', JSON.stringify(data.user));
+      localStorage.setItem(USER_KEY, JSON.stringify(data.user));
     }
     set({
       token: data.access_token,
@@ -53,7 +53,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: () => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
-    localStorage.removeItem('foip_user');
+    localStorage.removeItem(USER_KEY);
     set({
       token: null,
       refreshToken: null,
@@ -65,7 +65,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   setUser: (user: UserInfo) => {
-    localStorage.setItem('foip_user', JSON.stringify(user));
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
     set({
       user,
       roles: user.roles || [],
@@ -81,12 +81,15 @@ export const useAuthStore = create<AuthState>((set) => ({
   restore: () => {
     const token = localStorage.getItem(TOKEN_KEY);
     const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
-    const userStr = localStorage.getItem('foip_user');
+    const userStr = localStorage.getItem(USER_KEY);
     let user: UserInfo | null = null;
     if (userStr) {
-      try { user = JSON.parse(userStr); } catch { /* ignore */ }
+      try { user = JSON.parse(userStr); } catch { console.error('[FOIP] Failed to parse stored user data'); }
     }
     if (token) {
+      if (!refreshToken) {
+        console.warn('[FOIP] Token found but refresh_token missing — auto-refresh will be unavailable');
+      }
       set({
         token,
         refreshToken,
@@ -94,6 +97,19 @@ export const useAuthStore = create<AuthState>((set) => ({
         isAuthenticated: true,
         roles: user?.roles || [],
         permissions: user?.permissions || [],
+      });
+    } else {
+      // No token at all — ensure clean state
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      set({
+        token: null,
+        refreshToken: null,
+        user: null,
+        isAuthenticated: false,
+        roles: [],
+        permissions: [],
       });
     }
   },

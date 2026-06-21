@@ -65,8 +65,8 @@ export default function VehicleList() {
       }
       setDrawerOpen(false);
       actionRef.current?.reload();
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 提交车辆表单失败:', err);
     }
   };
 

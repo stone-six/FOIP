@@ -12,6 +12,8 @@ const hrService = {
     request.post<ApiResponse<Employee>>('/api/v1/hr/employees', data),
   updateEmployee: (id: number, data: Partial<Employee>) =>
     request.put<ApiResponse<Employee>>(`/api/v1/hr/employees/${id}`, data),
+  deleteEmployee: (id: number | string) =>
+    request.delete<ApiResponse<void>>(`/api/v1/hr/employees/${id}`),
 
   /** Organizations */
   listOrganizations: (params?: { parent_id?: number }) =>

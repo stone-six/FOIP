@@ -11,6 +11,7 @@ import {
 } from '@ant-design/icons';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useAppStore } from '@/stores/useAppStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 import menuData from '@/config/menu';
 import { APP_NAME, THEME } from '@/config/constants';
 
@@ -27,8 +28,13 @@ import { APP_NAME, THEME } from '@/config/constants';
 export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout, isAuthenticated } = useAuthStore();
-  const { collapsed, setCollapsed } = useAppStore();
+  // Use selectors to avoid re-rendering on unrelated state changes
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const collapsed = useAppStore((s) => s.collapsed);
+  const setCollapsed = useAppStore((s) => s.setCollapsed);
+  const unreadCount = useNotificationStore((s) => s.unreadCount);
 
   const [pathname, setPathname] = useState(location.pathname);
 
@@ -130,7 +136,7 @@ export default function AppLayout() {
       }}
       actionsRender={() => [
         <Tooltip key="notifications" title="消息通知">
-          <Badge count={0} size="small">
+          <Badge count={unreadCount} size="small" overflowCount={99}>
             <BellOutlined
               style={{
                 fontSize: 18,

@@ -167,9 +167,11 @@ export default function LoginPage() {
           </ProForm>
 
           <div style={{ textAlign: 'center', marginTop: 24 }}>
-            <Text style={{ fontSize: 12, color: 'rgba(0,0,0,0.25)' }}>
-              演示账号: admin / admin123
-            </Text>
+            {import.meta.env.DEV && (
+              <Text style={{ fontSize: 12, color: 'rgba(0,0,0,0.25)' }}>
+                演示账号: admin / admin123
+              </Text>
+            )}
           </div>
         </div>
       </div>

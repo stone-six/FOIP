@@ -104,8 +104,8 @@ export default function SealList() {
       }
       setDrawerOpen(false);
       actionRef.current?.reload();
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 提交印章表单失败:', err);
     }
   };
 

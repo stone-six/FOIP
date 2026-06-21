@@ -40,8 +40,12 @@ const financeService = {
   /** Costs */
   listCosts: (params: PageParams & { project_id?: number }) =>
     request.get<ApiResponse<PageData<CostRecord>>>('/api/v1/finance/costs', { params }),
+  createCost: (data: Partial<CostRecord>) =>
+    request.post<ApiResponse<CostRecord>>('/api/v1/finance/costs', data),
   getCostSummary: (params: { project_id?: number; dimension?: string; start_date?: string; end_date?: string }) =>
     request.get<ApiResponse<Record<string, number>>>('/api/v1/finance/costs/summary', { params }),
+  aggregateCosts: (data: { project_id?: number; start_date?: string; end_date?: string }) =>
+    request.post<ApiResponse<Record<string, number>>>('/api/v1/finance/costs/aggregate', data),
 
   /** Revenue */
   listRevenues: (params: PageParams & { contract_id?: number }) =>
@@ -64,6 +68,26 @@ const financeService = {
     request.get<ApiResponse<PageData<Payment>>>('/api/v1/finance/payments', { params }),
   createPayment: (data: Partial<Payment>) =>
     request.post<ApiResponse<Payment>>('/api/v1/finance/payments', data),
+  getPayment: (id: number) =>
+    request.get<ApiResponse<Payment>>(`/api/v1/finance/payments/${id}`),
+  updatePayment: (id: number, data: Partial<Payment>) =>
+    request.put<ApiResponse<Payment>>(`/api/v1/finance/payments/${id}`, data),
+  deletePayment: (id: number) =>
+    request.delete<ApiResponse<null>>(`/api/v1/finance/payments/${id}`),
+  getPaymentKanban: () =>
+    request.get<ApiResponse<{ total: number; pending: number; overdue: number; confirmed: number }>>('/api/v1/finance/payments/kanban'),
+  listDuePayments: (params?: PageParams) =>
+    request.get<ApiResponse<PageData<Payment>>>('/api/v1/finance/payments/due', { params }),
+  listOverduePayments: (params?: PageParams) =>
+    request.get<ApiResponse<PageData<Payment>>>('/api/v1/finance/payments/overdue', { params }),
+  getPaymentAging: (params?: { dimension?: string }) =>
+    request.get<ApiResponse<Record<string, unknown>>>('/api/v1/finance/payments/aging', { params }),
+  confirmPayment: (id: number) =>
+    request.put<ApiResponse<Payment>>(`/api/v1/finance/payments/${id}/confirm`),
+
+  /** Voucher */
+  createVoucher: (data: Record<string, unknown>) =>
+    request.post<ApiResponse<Voucher>>('/api/v1/finance/vouchers', data),
 };
 
 export default financeService;

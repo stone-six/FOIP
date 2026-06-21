@@ -19,7 +19,8 @@ export default function MeetingRoomForm() {
       oaService.listMeetingRooms({ page: 1, page_size: 100 }).then((res) => {
         const room = res.data.list.find((r) => r.id === Number(id));
         if (room) form.setFieldsValue(room);
-      }).catch(() => {
+      }).catch((err) => {
+        console.error('[FOIP] 加载会议室失败:', err);
         message.error('加载失败');
       }).finally(() => setLoading(false));
     }
@@ -37,8 +38,8 @@ export default function MeetingRoomForm() {
         message.success('创建成功');
       }
       navigate('/oa/meeting-rooms');
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 提交会议室失败:', err);
     } finally {
       setSubmitting(false);
     }

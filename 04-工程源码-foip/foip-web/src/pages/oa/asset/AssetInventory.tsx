@@ -54,8 +54,8 @@ export default function AssetInventoryPage() {
       setModalOpen(false);
       form.resetFields();
       actionRef.current?.reload();
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 创建盘点任务失败:', err);
     }
   };
 

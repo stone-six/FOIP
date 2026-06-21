@@ -23,8 +23,8 @@ export default function SealForm() {
       await oaService.createSeal(values);
       message.success('印章登记成功');
       navigate('/oa/seals');
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 印章登记失败:', err);
     } finally {
       setSubmitting(false);
     }

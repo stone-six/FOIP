@@ -13,6 +13,7 @@ export const API_TIMEOUT = 30000; // 30 seconds
 /** Token storage keys */
 export const TOKEN_KEY = 'foip_access_token';
 export const REFRESH_TOKEN_KEY = 'foip_refresh_token';
+export const USER_KEY = 'foip_user';
 
 /** Pagination defaults */
 export const DEFAULT_PAGE = 1;
@@ -26,7 +27,10 @@ export const TIME_FORMAT = 'HH:mm';
 
 /** Amount display */
 export const AMOUNT_PRECISION = 2;
-export const AMOUNT_DIVISOR = 100; // Backend stores amounts in cents (分)
+// Go 后端(PostgreSQL)使用 BIGINT 存分，前端应除以100显示
+// Node 后端(SQLite)使用 REAL 存元，直接显示即可
+// 当前对接 Node 后端，设为 1；切换 Go 后端时改为 100
+export const AMOUNT_DIVISOR = 1;
 
 /** File upload limits */
 export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB

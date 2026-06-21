@@ -17,7 +17,8 @@ export default function AttendanceReport() {
         end_date: dates[1].format('YYYY-MM-DD'),
       });
       setReport(res.data);
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 获取考勤报表失败:', err);
       message.error('获取报表失败');
     } finally {
       setLoading(false);

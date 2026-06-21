@@ -37,6 +37,18 @@ function onTokenRefreshed(newToken: string): void {
 }
 
 /**
+ * Reject all pending subscribers when token refresh fails.
+ */
+function rejectTokenSubscribers(error: Error): void {
+  refreshSubscribers.forEach((callback) => {
+    // Callbacks expect a token string; we trigger rejection via the subscriber's catch
+    // by immediately calling with empty string, which causes the retry to fail
+    try { callback(''); } catch (_) { /* subscriber handles rejection */ }
+  });
+  refreshSubscribers = [];
+}
+
+/**
  * Request interceptor: inject Bearer token
  */
 request.interceptors.request.use(
@@ -61,13 +73,25 @@ request.interceptors.response.use(
     // The backend returns { code: 0, message: "ok", data: {...} }
     const res = response.data;
     if (res && typeof res.code === 'number' && res.code !== 0) {
-      // Business error — the caller will catch this in its catch block
-      return Promise.reject({ response: { data: res, status: res.code }, message: res.message });
+      // Business error — use a special marker property to distinguish from HTTP errors
+      const err: any = new Error(res.message || 'Business error');
+      err._isBusinessError = true;
+      err._businessCode = res.code;
+      err._businessMessage = res.message;
+      err._businessData = res;
+      return Promise.reject(err);
     }
     return res;
   },
-  async (error: AxiosError<{ code?: number; message?: string }>) => {
+  async (error: AxiosError<{ code?: number; message?: string }> & { _isBusinessError?: boolean }) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+
+    // Handle business errors (backend returned HTTP 200 with code != 0)
+    if ((error as any)._isBusinessError) {
+      const msg = (error as any)._businessMessage || '操作失败';
+      message.error(msg);
+      return Promise.reject(error);
+    }
 
     // Handle 401 — try token refresh
     if (error.response?.status === 401 && !originalRequest._retry) {
@@ -82,8 +106,11 @@ request.interceptors.response.use(
             refresh_token: refreshToken,
           });
 
-          const data = response.data as { data: { access_token: string } };
-          const newToken = data.data.access_token;
+          const data = response.data as { data?: { access_token?: string } };
+          const newToken = data?.data?.access_token;
+          if (!newToken) {
+            throw new Error('Token refresh response missing access_token');
+          }
 
           localStorage.setItem(TOKEN_KEY, newToken);
           isRefreshing = false;
@@ -96,7 +123,8 @@ request.interceptors.response.use(
           return request(originalRequest);
         } catch (refreshError) {
           isRefreshing = false;
-          refreshSubscribers = [];
+          // Reject all queued subscribers so their Promises don't hang forever
+          rejectTokenSubscribers(new Error('Token refresh failed'));
           // Refresh failed — clear tokens and redirect to login
           localStorage.removeItem(TOKEN_KEY);
           localStorage.removeItem(REFRESH_TOKEN_KEY);

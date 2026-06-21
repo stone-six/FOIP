@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Form, Input, Select, Button, Card, message, Spin } from 'antd';
+import DOMPurify from 'dompurify';
 import oaService from '@/services/oa';
 
 const typeOptions = [
@@ -24,7 +25,8 @@ export default function AnnouncementForm() {
       setLoading(true);
       oaService.getAnnouncement(Number(id)).then((res) => {
         form.setFieldsValue(res.data);
-      }).catch(() => {
+      }).catch((err) => {
+        console.error('[FOIP] 加载公告失败:', err);
         message.error('加载公告失败');
       }).finally(() => setLoading(false));
     }
@@ -33,6 +35,13 @@ export default function AnnouncementForm() {
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
+      // Sanitize HTML content before submission to prevent XSS
+      if (values.content) {
+        values.content = DOMPurify.sanitize(values.content, {
+          ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'a', 'p', 'br', 'ul', 'ol', 'li', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'code', 'pre', 'span', 'div'],
+          ALLOWED_ATTR: ['href', 'title', 'target', 'class'],
+        });
+      }
       setSubmitting(true);
       if (isEdit) {
         await oaService.updateAnnouncement(Number(id), values);
@@ -42,8 +51,12 @@ export default function AnnouncementForm() {
         message.success('发布成功');
       }
       navigate('/oa/announcements');
-    } catch {
-      // validation error
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'errorFields' in (err as Record<string, unknown>)) {
+        return; // form validation error, already displayed by Ant Design
+      }
+      console.error('[FOIP] 提交公告失败:', err);
+      message.error('提交失败');
     } finally {
       setSubmitting(false);
     }

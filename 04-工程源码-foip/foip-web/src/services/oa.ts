@@ -115,7 +115,7 @@ const oaService = {
 
   /** Asset Borrows */
   listAssetBorrows: (params?: PageParams) =>
-    request.get<ApiResponse<PageData<AssetBorrow>>>('/api/v1/oa/assets', { params }),
+    request.get<ApiResponse<PageData<AssetBorrow>>>('/api/v1/oa/asset-borrows', { params }),
 
   /** Asset Inventory */
   listInventories: (params?: PageParams) =>

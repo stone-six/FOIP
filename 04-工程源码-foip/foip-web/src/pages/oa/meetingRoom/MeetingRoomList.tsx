@@ -77,7 +77,8 @@ export default function MeetingRoomList() {
       await oaService.deleteMeetingRoom(id);
       message.success('已删除');
       actionRef.current?.reload();
-    } catch {
+    } catch (err) {
+      console.error('[FOIP] 删除会议室失败:', err);
       message.error('删除失败');
     }
   };
@@ -94,8 +95,8 @@ export default function MeetingRoomList() {
       }
       setDrawerOpen(false);
       actionRef.current?.reload();
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 提交会议室表单失败:', err);
     }
   };
 

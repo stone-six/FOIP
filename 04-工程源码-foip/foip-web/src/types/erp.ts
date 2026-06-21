@@ -6,24 +6,21 @@ export interface ErpConfig {
   id: number;
   tenant_id: number;
   name: string;
-  erp_type: ErpType;
-  endpoint: string;
-  auth_config: ErpAuthConfig;
-  extra_config: Record<string, unknown>;
-  is_active: boolean;
-  last_test_at: string | null;
-  test_result: unknown;
+  vendor: ErpType;
+  config: ErpConfigData;
+  status: string;
   created_at: string;
   updated_at: string;
 }
 
-export interface ErpAuthConfig {
+export interface ErpConfigData {
+  base_url?: string;
   username?: string;
   password?: string;
-  client?: string;
+  client_id?: string;
   app_id?: string;
   app_secret?: string;
-  token_url?: string;
+  timeout?: number;
 }
 
 export interface ErpHealthStatus {

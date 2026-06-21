@@ -207,38 +207,81 @@ License 模块设计:
 classDiagram
     class IERPAdapter {
         <<interface>>
-        +PushVoucher(voucher) error
-        +PullSubjectCodes() []SubjectCode
-        +TestConnection() error
-        +GetVoucherStatus(voucherID) string
+        +PushVoucher(voucher VoucherData) string, error
+        +SubmitExpense(expense ExpenseData) string, error
+        +QueryAccount(accountCode string) AccountInfo, error
+        +HealthCheck() HealthStatus, error
+        +Type() string
+    }
+
+    class VoucherData {
+        +Code string
+        +Period string
+        +VoucherDate string
+        +TotalDebit int64
+        +TotalCredit int64
+        +Entries []VoucherEntryData
+    }
+
+    class VoucherEntryData {
+        +AccountCode string
+        +AccountName string
+        +DrCr string
+        +Amount int64
+        +Summary string
+    }
+
+    class ExpenseData {
+        +Code string
+        +Type string
+        +Amount int64
+        +Currency string
+        +UserID int64
+        +DeptID *int64
+    }
+
+    class AccountInfo {
+        +Code string
+        +Name string
+        +Type string
+    }
+
+    class HealthStatus {
+        +OK bool
+        +Message string
+        +Latency int64
     }
 
     class YonyouNCAdapter {
-        +PushVoucher(voucher) error
-        +PullSubjectCodes() []SubjectCode
-        +TestConnection() error
-        +GetVoucherStatus(voucherID) string
+        +PushVoucher(voucher VoucherData) string, error
+        +SubmitExpense(expense ExpenseData) string, error
+        +QueryAccount(accountCode string) AccountInfo, error
+        +HealthCheck() HealthStatus, error
+        +Type() string
     }
 
     class YonyouU8CAdapter {
-        +PushVoucher(voucher) error
-        +PullSubjectCodes() []SubjectCode
-        +TestConnection() error
-        +GetVoucherStatus(voucherID) string
+        +PushVoucher(voucher VoucherData) string, error
+        +SubmitExpense(expense ExpenseData) string, error
+        +QueryAccount(accountCode string) AccountInfo, error
+        +HealthCheck() HealthStatus, error
+        +Type() string
     }
 
     class KingdeeCloudAdapter {
-        +PushVoucher(voucher) error
-        +PullSubjectCodes() []SubjectCode
-        +TestConnection() error
-        +GetVoucherStatus(voucherID) string
+        +PushVoucher(voucher VoucherData) string, error
+        +SubmitExpense(expense ExpenseData) string, error
+        +QueryAccount(accountCode string) AccountInfo, error
+        +HealthCheck() HealthStatus, error
+        +Type() string
     }
 
     class SAPS4Adapter {
-        +PushVoucher(voucher) error
-        +PullSubjectCodes() []SubjectCode
-        +TestConnection() error
-        +GetVoucherStatus(voucherID) string
+        +PushVoucher(voucher VoucherData) string, error
+        +SubmitExpense(expense ExpenseData) string, error
+        +QueryAccount(accountCode string) AccountInfo, error
+        +HealthCheck() HealthStatus, error
+        +Type() string
     }
 
     class ERPAdapterManager {
@@ -251,6 +294,10 @@ classDiagram
     IERPAdapter <|.. KingdeeCloudAdapter
     IERPAdapter <|.. SAPS4Adapter
     ERPAdapterManager --> IERPAdapter
+    IERPAdapter ..> VoucherData : uses
+    IERPAdapter ..> ExpenseData : uses
+    IERPAdapter ..> AccountInfo : returns
+    IERPAdapter ..> HealthStatus : returns
 ```
 
 **适配层核心文件：**
@@ -897,9 +944,10 @@ foip-server/
 │           └── fileutil.go            # 文件存储/读取/路径安全校验
 │
 ├── migrations/                         # 数据库迁移（SQL 文件）
-│   ├── 001_init_schema.sql            # 初始表结构（全部核心表 + OA 表）
-│   ├── 002_seed_data.sql              # 种子数据（默认角色/权限/OA 基础配置）
-│   └── 003_sample_config.sql          # 示例配置数据（业务类型/审批流/编码规则）
+│   ├── 001_init_schema.sql            # 初始表结构（全部核心表 + OA 表 + erp_resp_id）
+│   ├── 002_outbox_and_shared.sql      # 发件箱与共享参数表
+│   ├── 003_config_engine.sql          # 编码规则与配置引擎表
+│   └── 004_p0_modules.sql             # P0 模块表（合同/预算/费用/项目管理）
 │
 └── scripts/                            # 脚本
     ├── gen_jwt_secret.sh               # JWT 密钥生成
@@ -1762,6 +1810,61 @@ sequenceDiagram
     SalesPage->>DB: UPDATE contract (更新已回款金额)
     SalesPage-->>Finance: 回款已录入，应收已核销
 ```
+
+### 4.1.1 费用报销提交流程（含 ERP 直推）
+
+```mermaid
+sequenceDiagram
+    actor Employee as 员工
+    participant Web as foip-web
+    participant ExpenseSvc as ExpenseService
+    participant DB as PostgreSQL
+    participant AdapterMgr as ERPAdapterManager
+    participant ERP as ERP系统
+
+    Employee->>Web: 填写报销单并提交
+    Web->>ExpenseSvc: POST /expenses/:id/submit
+
+    %% 校验阶段
+    ExpenseSvc->>DB: SELECT expense WHERE id AND status='draft'
+    alt 报销单不存在或非草稿
+        ExpenseSvc-->>Web: 400 不可提交
+        Web-->>Employee: 提交失败
+    end
+
+    %% 查询ERP配置
+    ExpenseSvc->>DB: SELECT * FROM erp_configs WHERE vendor=?
+    alt 未配置ERP
+        ExpenseSvc->>DB: UPDATE expense SET status='submitted'
+        ExpenseSvc-->>Web: 200 提交成功（无ERP）
+        Web-->>Employee: 提交成功
+    else 已配置ERP
+        %% 构造ExpenseData
+        ExpenseSvc->>ExpenseSvc: 构造 ExpenseData{code, type, amount, currency, user_id, dept_id}
+
+        %% 调用ERP适配器
+        ExpenseSvc->>AdapterMgr: GetAdapter(erp_type)
+        AdapterMgr-->>ExpenseSvc: IERPAdapter实例
+        ExpenseSvc->>ERP: SubmitExpense(ExpenseData)
+
+        alt ERP推送成功
+            ERP-->>ExpenseSvc: erp_resp_id
+            ExpenseSvc->>DB: UPDATE expense SET status='submitted', erp_resp_id=?
+            ExpenseSvc-->>Web: 200 提交成功 + erp_resp_id
+            Web-->>Employee: 提交成功（已推送ERP）
+        else ERP推送失败
+            ERP-->>ExpenseSvc: error
+            Note over ExpenseSvc: fail-fast：不修改状态<br/>保持草稿状态
+            ExpenseSvc-->>Web: 500 ERP推送失败
+            Web-->>Employee: 提交失败，ERP不可达
+        end
+    end
+```
+
+**关键设计决策（Fail-Fast）：**
+- ERP 推送失败时，报销单保持 `draft` 状态不变，不进入 `submitted` 状态
+- 避免产生"已提交但未推送 ERP"的不一致状态
+- 前端展示 `erp_resp_id` 作为 ERP 回执号，便于追踪
 
 ### 4.2 审批流引擎核心流程（含条件分支）
 

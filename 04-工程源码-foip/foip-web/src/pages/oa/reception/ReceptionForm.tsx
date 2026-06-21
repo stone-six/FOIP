@@ -18,7 +18,7 @@ export default function ReceptionForm() {
     ]).then(([rRes, vRes]) => {
       setRooms(rRes.data.list.map((r) => ({ label: `${r.name} (${r.capacity}人)`, value: r.id })));
       setVehicles(vRes.data.list.filter((v) => v.status === 'available').map((v) => ({ label: `${v.plate_no} (${v.brand})`, value: v.id })));
-    }).catch(() => message.error('加载资源失败'));
+    }).catch((err) => { console.error('[FOIP] 加载资源失败:', err); message.error('加载资源失败'); });
   }, []);
 
   const handleSubmit = async () => {
@@ -49,8 +49,8 @@ export default function ReceptionForm() {
       });
       message.success('接待申请已提交');
       navigate('/oa/receptions');
-    } catch {
-      // validation error
+    } catch (err) {
+      console.error('[FOIP] 接待申请失败:', err);
     } finally {
       setSubmitting(false);
     }
